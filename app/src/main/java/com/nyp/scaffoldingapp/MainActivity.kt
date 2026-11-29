@@ -100,130 +100,149 @@ fun AppScaffold(
         // the navigation bar.
         Box(Modifier.padding(padding).fillMaxSize()) {
 
-            when (val current = state) {
+            val current = state
 
-                is UiState.Loading -> LoadingSkeleton()
+            // only get the food list when data is ready
+            val foods = if (current is UiState.Ready) {
+                viewModel.getFoods(current.data)
+            } else {
+                emptyList()
+            }
 
-                is UiState.Failed -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(current.message)
+            when (selectedTab) {
 
-                        Spacer(Modifier.height(12.dp))
+                Tab.HOME -> HomeScreen(
+                    foods = foods,
+                    favouriteIds = viewModel.favouriteIds,
+                    appliedCoupon = viewModel.appliedCoupon,
+                    onToggleFavourite = { id ->
+                        viewModel.toggleFavourite(id)
+                    },
+                    onApplyCoupon = { code ->
+                        viewModel.appliedCoupon = code
+                    },
+                    onAddToCart = { food, qty ->
+                        viewModel.addToCart(food, qty)
+                    },
+                    isLoading = current is UiState.Loading,
+                    errorMessage = if (current is UiState.Failed) {
+                        current.message
+                    } else {
+                        null
+                    },
+                    onRetry = { viewModel.load() }
+                )
 
-                        Button(onClick = { viewModel.load() }) {
-                            Text("Retry")
+                Tab.NEARBY -> {
+                    when (current) {
+
+                        is UiState.Loading -> LoadingSkeleton()
+
+                        is UiState.Failed -> LoadingError(
+                            message = current.message,
+                            onRetry = { viewModel.load() }
+                        )
+
+                        is UiState.Ready -> {
+
+                            val restaurants =
+                                viewModel.getRestaurants(current.data)
+
+                            val selectedRestaurant =
+                                current.data.restaurants.find {
+                                    it.id == viewModel.selectedRestaurantId &&
+                                            it.isActive
+                                }
+
+                            NearbyScreen(
+                                restaurants = restaurants,
+                                selectedRestaurantId = viewModel.selectedRestaurantId,
+                                orderMode = viewModel.orderMode,
+
+                                onChangeOrderMode = { mode ->
+                                    if (selectedRestaurant != null) {
+                                        if (mode == OrderMode.DELIVERY &&
+                                            selectedRestaurant.supportsDelivery
+                                        ) {
+                                            viewModel.changeOrderMode(mode)
+                                        } else if (mode == OrderMode.PICKUP &&
+                                            selectedRestaurant.supportsPickup
+                                        ) {
+                                            viewModel.changeOrderMode(mode)
+                                        }
+                                    }
+                                },
+
+                                onSelectRestaurant = { outlet ->
+
+                                    val restaurant =
+                                        current.data.restaurants.find {
+                                            it.id == outlet.id
+                                        }
+
+                                    if (restaurant != null) {
+                                        viewModel.selectRestaurant(restaurant)
+                                    }
+                                }
+                            )
                         }
                     }
                 }
 
-                is UiState.Ready -> {
+                Tab.CART -> {
 
-                    val foods = viewModel.getFoods(current.data)
-                    val restaurants = viewModel.getRestaurants(current.data)
-
-                    val selectedRestaurant = current.data.restaurants.find {
-                        it.id == viewModel.selectedRestaurantId && it.isActive
+                    val selectedRestaurant = if (current is UiState.Ready) {
+                        current.data.restaurants.find {
+                            it.id == viewModel.selectedRestaurantId &&
+                                    it.isActive
+                        }
+                    } else {
+                        null
                     }
 
-                    when (selectedTab) {
+                    CartScreen(
+                        cartItems = viewModel.cartItems,
+                        selectedRestaurantName = selectedRestaurant?.name
+                            ?: "No outlet selected",
+                        orderMode = viewModel.orderMode,
+                        appliedCoupon = viewModel.appliedCoupon,
 
-                        Tab.HOME -> HomeScreen(
-                            foods = foods,
-                            favouriteIds = viewModel.favouriteIds,
-                            appliedCoupon = viewModel.appliedCoupon,
-                            onToggleFavourite = { id ->
-                                viewModel.toggleFavourite(id)
-                            },
-                            onApplyCoupon = { code ->
-                                viewModel.appliedCoupon = code
-                            },
-                            onAddToCart = { food, qty ->
-                                viewModel.addToCart(food, qty)
+                        onUpdateQuantity = { foodId, delta ->
+                            viewModel.updateQuantity(foodId, delta)
+                        },
+
+                        onRemoveItem = { foodId ->
+                            viewModel.removeItem(foodId)
+                        },
+
+                        onBrowseMenu = {
+                            selectedTab = Tab.HOME
+                        },
+
+                        onProceedToCheckout = { total ->
+                            // temporary order placement until partner checkout screen is linked
+                            if (selectedRestaurant != null) {
+                                viewModel.placeOrder(
+                                    selectedRestaurant.name,
+                                    total
+                                )
+
+                                selectedTab = Tab.PROFILE
                             }
-                        )
-
-                        Tab.NEARBY -> NearbyScreen(
-                            restaurants = restaurants,
-                            selectedRestaurantId = viewModel.selectedRestaurantId,
-                            orderMode = viewModel.orderMode,
-
-                            onChangeOrderMode = { mode ->
-
-                                if (selectedRestaurant != null) {
-                                    if (mode == OrderMode.DELIVERY &&
-                                        selectedRestaurant.supportsDelivery
-                                    ) {
-                                        viewModel.changeOrderMode(mode)
-                                    } else if (mode == OrderMode.PICKUP &&
-                                        selectedRestaurant.supportsPickup
-                                    ) {
-                                        viewModel.changeOrderMode(mode)
-                                    }
-                                }
-                            },
-
-                            onSelectRestaurant = { outlet ->
-
-                                val restaurant = current.data.restaurants.find {
-                                    it.id == outlet.id
-                                }
-
-                                if (restaurant != null) {
-                                    viewModel.selectRestaurant(restaurant)
-                                }
-                            }
-                        )
-
-                        Tab.CART -> CartScreen(
-                            cartItems = viewModel.cartItems,
-                            selectedRestaurantName = selectedRestaurant?.name
-                                ?: "No outlet selected",
-                            orderMode = viewModel.orderMode,
-                            appliedCoupon = viewModel.appliedCoupon,
-
-                            onUpdateQuantity = { foodId, delta ->
-                                viewModel.updateQuantity(foodId, delta)
-                            },
-
-                            onRemoveItem = { foodId ->
-                                viewModel.removeItem(foodId)
-                            },
-
-                            onBrowseMenu = {
-                                selectedTab = Tab.HOME
-                            },
-
-                            onProceedToCheckout = { total ->
-                                // temporary order placement until partner checkout screen is linked
-                                if (selectedRestaurant != null) {
-                                    viewModel.placeOrder(
-                                        selectedRestaurant.name,
-                                        total
-                                    )
-
-                                    selectedTab = Tab.PROFILE
-                                }
-                            }
-                        )
-
-                        Tab.PROFILE -> ProfileScreen(
-                            userName = "Aniq", // placeholder, i dont even know if we are having account system
-                            userEmail = "aniq@gmail.com",
-                            orders = viewModel.orders,
-                            faqs = SampleData.faqs,
-                            onLogout = {
-                                viewModel.logout()
-                                onLogout()
-                            }
-                        )
-                    }
+                        }
+                    )
                 }
+
+                Tab.PROFILE -> ProfileScreen(
+                    userName = "Aniq", // placeholder, i dont even know if we are having account system
+                    userEmail = "aniq@gmail.com",
+                    orders = viewModel.orders,
+                    faqs = SampleData.faqs,
+                    onLogout = {
+                        viewModel.logout()
+                        onLogout()
+                    }
+                )
             }
         }
     }
@@ -238,7 +257,7 @@ fun LoadingSkeleton() {
             .padding(16.dp)
     ) {
         Text(
-            "loading restaurant data..",
+            "Loading restaurant data...",
             style = MaterialTheme.typography.titleMedium
         )
 
@@ -289,10 +308,44 @@ fun LoadingSkeleton() {
     }
 }
 
+// show error message and retry button
+@Composable
+fun LoadingError(
+    message: String,
+    onRetry: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(message)
+
+        Spacer(Modifier.height(12.dp))
+
+        Button(onClick = onRetry) {
+            Text("Retry")
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 fun LoadingSkeletonPreview() {
     ScaffoldingTheme {
         LoadingSkeleton()
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun LoadingErrorPreview() {
+    ScaffoldingTheme {
+        LoadingError(
+            message = "Could not load data. Try again.",
+            onRetry = {}
+        )
     }
 }

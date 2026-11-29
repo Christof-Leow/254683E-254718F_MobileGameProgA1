@@ -44,6 +44,8 @@ import com.nyp.scaffoldingapp.data.SampleData
 import com.nyp.scaffoldingapp.ui.components.FoodRow
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 import com.nyp.scaffoldingapp.ui.components.OnlineImage
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 
 // home screen with promos search filters menu list and food detail
 @Composable
@@ -54,7 +56,10 @@ fun HomeScreen(
     onToggleFavourite: (Int) -> Unit,
     onApplyCoupon: (String) -> Unit,
     onAddToCart: (FoodItem, Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     var search by rememberSaveable { mutableStateOf("") }
     var selectedFilter by rememberSaveable { mutableStateOf("All") }
@@ -111,7 +116,10 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold
                 )
                 // opens promo coupon popup
-                TextButton(onClick = { showPromoDialog = true }) {
+                TextButton(
+                    onClick = { showPromoDialog = true },
+                    enabled = !isLoading && errorMessage == null
+                ) {
                     Text(if (appliedCoupon == null) "View Deal" else "15% Applied")
                 }
             }
@@ -171,7 +179,38 @@ fun HomeScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            if (filtered.isEmpty()) {
+            // only show loading for the food list
+            if (isLoading) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    for (i in 0 until 5) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(96.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                )
+                        )
+                    }
+                }
+            } else if (errorMessage != null) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(errorMessage)
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Button(onClick = onRetry) {
+                        Text("Retry")
+                    }
+                }
+            } else if (filtered.isEmpty()) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.Center,
