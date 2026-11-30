@@ -31,6 +31,9 @@ import com.nyp.scaffoldingapp.data.OrderMode
 import com.nyp.scaffoldingapp.data.Restaurant
 import com.nyp.scaffoldingapp.data.SampleData
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 
 // images
 import androidx.compose.ui.draw.clip
@@ -45,7 +48,10 @@ fun NearbyScreen(
     orderMode: OrderMode,
     onChangeOrderMode: (OrderMode) -> Unit,
     onSelectRestaurant: (Restaurant) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLoading: Boolean = false,
+    errorMessage: String? = null,
+    onRetry: () -> Unit = {}
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = restaurants.filter {
@@ -77,13 +83,19 @@ fun NearbyScreen(
                 if (orderMode == mode) {
                     Button(
                         onClick = { onChangeOrderMode(mode) },
+                        enabled = !isLoading && errorMessage == null,
                         modifier = Modifier.weight(1f)
-                    ) { Text(mode.label) }
+                    ) {
+                        Text(mode.label)
+                    }
                 } else {
                     OutlinedButton(
                         onClick = { onChangeOrderMode(mode) },
+                        enabled = !isLoading && errorMessage == null,
                         modifier = Modifier.weight(1f)
-                    ) { Text(mode.label) }
+                    ) {
+                        Text(mode.label)
+                    }
                 }
             }
         }
@@ -100,7 +112,52 @@ fun NearbyScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        if (filtered.isEmpty()) {
+        // only show loading for the restaurant list
+        if (isLoading) {
+
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (i in 0 until 3) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(240.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                MaterialTheme.colorScheme.surfaceVariant
+                            )
+                    )
+                }
+            }
+
+        } else if (errorMessage != null) {
+
+            // show error if the restaurant data could not load
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(errorMessage)
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(onClick = onRetry) {
+                    Text("Retry")
+                }
+            }
+
+        } else if (restaurants.isEmpty()) {
+
+            Text(
+                text = "No outlets are available right now.",
+                modifier = Modifier.padding(top = 24.dp)
+            )
+
+        } else if (filtered.isEmpty()) {
             Text(
                 text = "No nearby outlets match \"$query\".",
                 style = MaterialTheme.typography.bodyLarge,

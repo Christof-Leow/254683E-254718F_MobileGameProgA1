@@ -134,59 +134,67 @@ fun AppScaffold(
                 )
 
                 Tab.NEARBY -> {
-                    when (current) {
 
-                        is UiState.Loading -> LoadingSkeleton()
-
-                        is UiState.Failed -> LoadingError(
-                            message = current.message,
-                            onRetry = { viewModel.load() }
-                        )
-
-                        is UiState.Ready -> {
-
-                            val restaurants =
-                                viewModel.getRestaurants(current.data)
-
-                            val selectedRestaurant =
-                                current.data.restaurants.find {
-                                    it.id == viewModel.selectedRestaurantId &&
-                                            it.isActive
-                                }
-
-                            NearbyScreen(
-                                restaurants = restaurants,
-                                selectedRestaurantId = viewModel.selectedRestaurantId,
-                                orderMode = viewModel.orderMode,
-
-                                onChangeOrderMode = { mode ->
-                                    if (selectedRestaurant != null) {
-                                        if (mode == OrderMode.DELIVERY &&
-                                            selectedRestaurant.supportsDelivery
-                                        ) {
-                                            viewModel.changeOrderMode(mode)
-                                        } else if (mode == OrderMode.PICKUP &&
-                                            selectedRestaurant.supportsPickup
-                                        ) {
-                                            viewModel.changeOrderMode(mode)
-                                        }
-                                    }
-                                },
-
-                                onSelectRestaurant = { outlet ->
-
-                                    val restaurant =
-                                        current.data.restaurants.find {
-                                            it.id == outlet.id
-                                        }
-
-                                    if (restaurant != null) {
-                                        viewModel.selectRestaurant(restaurant)
-                                    }
-                                }
-                            )
-                        }
+                    // only get the outlets when the data is ready
+                    val restaurants = if (current is UiState.Ready) {
+                        viewModel.getRestaurants(current.data)
+                    } else {
+                        emptyList()
                     }
+
+                    val selectedRestaurant = if (current is UiState.Ready) {
+                        current.data.restaurants.find {
+                            it.id == viewModel.selectedRestaurantId &&
+                                    it.isActive
+                        }
+                    } else {
+                        null
+                    }
+
+                    NearbyScreen(
+                        restaurants = restaurants,
+                        selectedRestaurantId = viewModel.selectedRestaurantId,
+                        orderMode = viewModel.orderMode,
+
+                        onChangeOrderMode = { mode ->
+                            if (selectedRestaurant != null) {
+
+                                if (mode == OrderMode.DELIVERY &&
+                                    selectedRestaurant.supportsDelivery
+                                ) {
+                                    viewModel.changeOrderMode(mode)
+
+                                } else if (mode == OrderMode.PICKUP &&
+                                    selectedRestaurant.supportsPickup
+                                ) {
+                                    viewModel.changeOrderMode(mode)
+                                }
+                            }
+                        },
+
+                        onSelectRestaurant = { outlet ->
+
+                            if (current is UiState.Ready) {
+                                val restaurant = current.data.restaurants.find {
+                                    it.id == outlet.id
+                                }
+
+                                if (restaurant != null) {
+                                    viewModel.selectRestaurant(restaurant)
+                                }
+                            }
+                        },
+
+                        isLoading = current is UiState.Loading,
+
+                        errorMessage = if (current is UiState.Failed) {
+                            current.message
+                        } else {
+                            null
+                        },
+
+                        onRetry = { viewModel.load() }
+                    )
                 }
 
                 Tab.CART -> {
