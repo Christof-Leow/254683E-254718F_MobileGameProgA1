@@ -19,10 +19,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,6 +30,9 @@ import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Alignment
+
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 // images
 import androidx.compose.ui.draw.clip
@@ -51,9 +50,11 @@ fun NearbyScreen(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     errorMessage: String? = null,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    query: String = "",
+    onQueryChange: (String) -> Unit = {},
+    listState: LazyListState = rememberLazyListState()
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
     val filtered = restaurants.filter {
         it.name.contains(query, ignoreCase = true) ||
                 it.address.contains(query, ignoreCase = true)
@@ -104,7 +105,7 @@ fun NearbyScreen(
 
         OutlinedTextField(
             value = query,
-            onValueChange = { query = it },
+            onValueChange = onQueryChange,
             placeholder = { Text("Search location e.g. Ang Mo Kio") },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
@@ -165,6 +166,7 @@ fun NearbyScreen(
             )
         } else {
             LazyColumn(
+                state = listState,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {

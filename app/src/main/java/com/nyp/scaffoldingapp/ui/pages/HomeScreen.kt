@@ -46,6 +46,8 @@ import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 import com.nyp.scaffoldingapp.ui.components.OnlineImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 // home screen with promos search filters menu list and food detail
 @Composable
@@ -59,10 +61,13 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     errorMessage: String? = null,
-    onRetry: () -> Unit = {}
+    onRetry: () -> Unit = {},
+    search: String = "",
+    onSearchChange: (String) -> Unit = {},
+    selectedFilter: String = "All",
+    onFilterChange: (String) -> Unit = {},
+    listState: LazyListState = rememberLazyListState()
 ) {
-    var search by rememberSaveable { mutableStateOf("") }
-    var selectedFilter by rememberSaveable { mutableStateOf("All") }
     var selectedFoodId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showPromoDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -126,7 +131,7 @@ fun HomeScreen(
 
             OutlinedTextField(
                 value = search,
-                onValueChange = { search = it },
+                onValueChange = onSearchChange,
                 placeholder = { Text("What food do you want?") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -165,12 +170,12 @@ fun HomeScreen(
                 items(filters) { filter ->
                     if (selectedFilter == filter) {
                         Button(
-                            onClick = { selectedFilter = filter },
+                            onClick = { onFilterChange(filter) },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) { Text(filter) }
                     } else {
                         OutlinedButton(
-                            onClick = { selectedFilter = filter },
+                            onClick = { onFilterChange(filter) },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) { Text(filter) }
                     }
@@ -218,14 +223,15 @@ fun HomeScreen(
                 ) {
                     Text("no dishes match ur filter.", style = MaterialTheme.typography.bodyLarge)
                     TextButton(onClick = {
-                        search = ""
-                        selectedFilter = "All"
+                        onSearchChange("")
+                        onFilterChange("All")
                     }) {
                         Text("Reset Filters")
                     }
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {

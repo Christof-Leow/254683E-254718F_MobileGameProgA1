@@ -20,6 +20,7 @@ import com.nyp.scaffoldingapp.data.*
 import com.nyp.scaffoldingapp.ui.pages.*
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 import com.nyp.scaffoldingapp.viewmodel.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 
 /**
  * The four bottom tabs. An enum keeps the list in one place — add a tab here
@@ -64,6 +65,15 @@ fun AppScaffold(
 ) {
     // rotation screws this up for some reason so i need this.
     var selectedTab by rememberSaveable { mutableStateOf(Tab.HOME) }
+
+    // keep the search and filters when switching tabs
+    var homeSearch by rememberSaveable { mutableStateOf("") }
+    var homeFilter by rememberSaveable { mutableStateOf("All") }
+    var nearbySearch by rememberSaveable { mutableStateOf("") }
+
+    // keep the scroll position when switching tabs
+    val homeListState = rememberLazyListState()
+    val nearbyListState = rememberLazyListState()
 
     val viewModel: DashViewModel = viewModel()
     val state by viewModel.state.collectAsState()
@@ -130,7 +140,14 @@ fun AppScaffold(
                     } else {
                         null
                     },
-                    onRetry = { viewModel.load() }
+                    onRetry = { viewModel.load() },
+
+                    // keep the search filters and scroll position
+                    search = homeSearch,
+                    onSearchChange = { homeSearch = it },
+                    selectedFilter = homeFilter,
+                    onFilterChange = { homeFilter = it },
+                    listState = homeListState
                 )
 
                 Tab.NEARBY -> {
@@ -193,7 +210,12 @@ fun AppScaffold(
                             null
                         },
 
-                        onRetry = { viewModel.load() }
+                        onRetry = { viewModel.load() },
+
+                        // keep the search and scroll position
+                        query = nearbySearch,
+                        onQueryChange = { nearbySearch = it },
+                        listState = nearbyListState
                     )
                 }
 
