@@ -21,6 +21,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,7 +53,7 @@ class LoginScreen : ComponentActivity() {
 fun LoginScreenContent(
     onLogin: () -> Unit,
     onRegisterClick: () -> Unit,
-    onBackClick: () -> Unit,
+    onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var email by remember { mutableStateOf("") }
@@ -79,14 +80,21 @@ fun LoginScreenContent(
             .padding(horizontal = 24.dp)
     ) {
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(44.dp))
 
-        Text(
-            text = "Back",
-            color = Color(0xFFFF7B7B),
-            modifier = Modifier.fillMaxWidth().clickable { onBackClick() },
-            textAlign = TextAlign.End
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(
+                onClick = onBackClick
+            ) {
+                Text(
+                    text = "Back",
+                    color = Color(0xFFFF7B7B)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(72.dp))
 

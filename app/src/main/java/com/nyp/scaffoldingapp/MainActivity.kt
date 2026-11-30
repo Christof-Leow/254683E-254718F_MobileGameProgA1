@@ -33,6 +33,13 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
     PROFILE("Profile", R.drawable.ic_email)
 }
 
+enum class AppScreen {
+    START,
+    LOGIN,
+    REGISTER,
+    HOME
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -40,19 +47,55 @@ class MainActivity : ComponentActivity() {
             ScaffoldingTheme {
 
                 // tracks if user is still on start screen
-                var showStart by rememberSaveable { mutableStateOf(true) }
+                var currentScreen by rememberSaveable {
+                    mutableStateOf(AppScreen.START)
+                }
 
-                if (showStart) {
-                    StartScreenContent(
-                        onGetStarted = {
-                            // link login screen here later right now goes straight to main app
-                            showStart = false
-                        }
-                    )
-                } else {
-                    AppScaffold(
-                        onLogout = { showStart = true }
-                    )
+                when (currentScreen) {
+
+                    AppScreen.START -> {
+                        StartScreenContent(
+                            onGetStarted = {
+                                currentScreen = AppScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppScreen.LOGIN -> {
+                        LoginScreenContent(
+                            onLogin = {
+                                currentScreen = AppScreen.HOME
+                            },
+                            onRegisterClick = {
+                                currentScreen = AppScreen.REGISTER
+                            },
+                            onBackClick = {
+                                currentScreen = AppScreen.START
+                            }
+                        )
+                    }
+
+                    AppScreen.REGISTER -> {
+                        RegisterScreenContent(
+                            onRegistered = {
+                                currentScreen = AppScreen.LOGIN
+                            },
+                            onLoginClick = {
+                                currentScreen = AppScreen.LOGIN
+                            },
+                            onBackClick = {
+                                currentScreen = AppScreen.LOGIN
+                            }
+                        )
+                    }
+
+                    AppScreen.HOME -> {
+                        AppScaffold(
+                            onLogout = {
+                                currentScreen = AppScreen.START
+                            }
+                        )
+                    }
                 }
             }
         }

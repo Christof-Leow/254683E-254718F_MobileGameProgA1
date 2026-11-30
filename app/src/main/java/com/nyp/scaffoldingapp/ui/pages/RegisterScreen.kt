@@ -59,6 +59,7 @@ class RegisterScreen : ComponentActivity() {
 fun RegisterScreenContent(
     onRegistered: () -> Unit,
     onLoginClick: () -> Unit,
+    onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var email by remember { mutableStateOf("") }
@@ -92,18 +93,21 @@ fun RegisterScreenContent(
             .padding(horizontal = 24.dp)
     ) {
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(44.dp))
 
-        Text(
-            text = "Back",
-            color = Color(0xFFFF7B7B),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable {
-                    // Navigation later
-                },
-            textAlign = TextAlign.End
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(
+                onClick = onBackClick
+            ) {
+                Text(
+                    text = "Back",
+                    color = Color(0xFFFF7B7B)
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(72.dp))
 
