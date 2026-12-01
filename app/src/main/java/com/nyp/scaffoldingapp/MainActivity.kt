@@ -294,9 +294,21 @@ fun AppScaffold(
                         listState = menuListState,
                         categories = data?.categories?.filter { it.isActive }?.sortedBy { it.sortOrder }?.map { it.name } ?: emptyList(),
                         selectedCategory = menuCategory,
-                        onCategoryChange = { menuCategory = it },
+                        onCategoryChange = { category ->
+                            if (menuCategory != category) {
+                                menuCategory = category
+                                // reset the scroll when the new list is shown
+                                menuListState.requestScrollToItem(0)
+                            }
+                        },
                         sort = menuSort,
-                        onSortChange = { menuSort = it }
+                        onSortChange = { sort ->
+                            if (menuSort != sort) {
+                                menuSort = sort
+                                // reset the scroll when the new list is shown
+                                menuListState.requestScrollToItem(0)
+                            }
+                        }
                     )
 
                     Tab.CART -> CartScreen(
