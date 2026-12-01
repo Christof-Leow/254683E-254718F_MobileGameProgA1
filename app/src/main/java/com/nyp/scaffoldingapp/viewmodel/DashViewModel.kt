@@ -10,8 +10,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.net.SocketTimeoutException
-import java.time.LocalDate
-import java.time.format.DateTimeParseException
 
 sealed interface UiState {
     object Loading : UiState
@@ -166,22 +164,33 @@ class DashViewModel : ViewModel() {
         return foods.filter { it.isAvailable }.sortedWith(compareByDescending<FoodItem> { it.rating }.thenBy { it.name }).take(5)
     }
 
-    // only show promotions that are active today and meant for home
-    fun getHomePromotions(data: DashData, today: LocalDate = LocalDate.now()): List<ApiPromotion> {
-        return data.promotions.filter { promotion ->
-            if (!promotion.isActive || !promotion.showOnHome) {
-                false
-            } else {
-                // parse the dates from the api so expired offers are not shown
-                try {
-                    val start = LocalDate.parse(promotion.startDate)
-                    val end = LocalDate.parse(promotion.endDate)
-                    !today.isBefore(start) && !today.isAfter(end)
-                } catch (e: DateTimeParseException) {
-                    false
-                }
-            }
-        }
+    fun getPromotions(data: DashData): List<ApiPromotion> {
+        return data.promotions.filter { isPromotionActive(it) }
+    }
+
+    fun getHomePromotions(data: DashData): List<ApiPromotion> {
+        return getPromotions(data).filter { it.showOnHome }
+    }
+
+    // find the offer again using the latest data instead of trusting the entered code
+    fun couponResult(data: DashData?, code: String?): CouponResult {
+        if (code.isNullOrBlank()) return CouponResult(message = "Enter a coupon code")
+        if (data == null) return CouponResult(message = "Coupon cannot be checked while data is unavailable")
+        val promotion = data.promotions.find { it.coupon?.code?.equals(code.trim(), true) == true }
+        return calculateCoupon(promotion, cartItems, data.foods, selectedRestaurantId, orderMode)
+    }
+
+    fun applyCoupon(data: DashData?, code: String): CouponResult {
+        val result = couponResult(data, code)
+        if (result.valid) appliedCoupon = data?.promotions?.find { it.coupon?.code?.equals(code.trim(), true) == true }?.coupon?.code
+        return result
+    }
+
+    // filter the normal menu by the food included in the offer
+    fun promotionFoods(data: DashData, promotion: ApiPromotion): List<FoodItem> {
+        val coupon = promotion.coupon ?: return getFoods(data)
+        val eligibleIds = data.foods.filter { couponMatchesFood(coupon, it) }.map { it.id }
+        return getFoods(data).filter { it.id in eligibleIds }
     }
 
     // only show outlets that can sell the selected food using the chosen mode
@@ -254,7 +263,8 @@ class DashViewModel : ViewModel() {
             val change = previewCartChange(current.data, restaurant, mode)
             cartItems.clear()
             cartItems.addAll(change.updated)
-            appliedCoupon = null
+            // keep the code unless the new outlet has none of the cart items
+            if (cartItems.isEmpty()) appliedCoupon = null
         }
         selectedRestaurantId = restaurant.id
         orderMode = mode
@@ -311,12 +321,14 @@ class DashViewModel : ViewModel() {
                 )
             }
         }
+        if (cartItems.isEmpty()) appliedCoupon = null
     }
 
     fun removeItem(foodId: Int) {
         cartItems.removeAll {
             it.food.id == foodId
         }
+        if (cartItems.isEmpty()) appliedCoupon = null
     }
 
     // temporary order placement until checkout screen is linked

@@ -21,7 +21,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import com.nyp.scaffoldingapp.data.CouponResult
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,11 +57,19 @@ fun CartScreen(
     ) -> Unit,
     modifier: Modifier = Modifier,
     outletDeliveryFee: Double = 2.50,
-    onChangeOutlet: (() -> Unit)? = null
+    onChangeOutlet: (() -> Unit)? = null,
+    couponResult: CouponResult = CouponResult(),
+    onApplyCoupon: (String) -> CouponResult = { CouponResult(message = "Coupon unavailable") },
+    onRemoveCoupon: () -> Unit = {},
+    canCheckout: Boolean = true
 ) {
     val subtotal = cartItems.sumOf { it.food.price * it.quantity }
     val deliveryFee = if (orderMode == OrderMode.DELIVERY && cartItems.isNotEmpty()) outletDeliveryFee else 0.0
-    val discount = if (appliedCoupon == "AniqCoupon") subtotal * 0.15 else 0.0 // placeholder
+    // check the discount again whenever the cart changes
+    val discount = if (couponResult.valid) couponResult.discountCents / 100.0 else 0.0
+    var showCoupon by rememberSaveable { mutableStateOf(false) }
+    var couponInput by rememberSaveable { mutableStateOf("") }
+    var couponError by rememberSaveable { mutableStateOf("") }
     val total = (subtotal - discount + deliveryFee).coerceAtLeast(0.0)
 
     Column(
@@ -140,6 +152,15 @@ fun CartScreen(
             }
 
             Column(modifier = Modifier.padding(vertical = 12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { couponInput = appliedCoupon.orEmpty(); couponError = ""; showCoupon = true }) {
+                        Text(if (appliedCoupon == null) "Add coupon" else "Change coupon")
+                    }
+                    if (appliedCoupon != null) TextButton(onClick = onRemoveCoupon) { Text("Remove coupon") }
+                }
+                if (appliedCoupon != null && couponResult.valid) Text("Applied: $appliedCoupon", color = MaterialTheme.colorScheme.primary)
+                if (appliedCoupon != null && !couponResult.valid) Text(couponResult.message + ". Update your cart or remove the coupon to continue.", color = MaterialTheme.colorScheme.error)
+                if (!canCheckout && (appliedCoupon == null || couponResult.valid)) Text("Order data unavailable. Try again from the menu.")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Subtotal")
                     Text("$${String.format("%.2f", subtotal)}")
@@ -161,6 +182,7 @@ fun CartScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
+                    enabled = canCheckout,
                     onClick = {
                         // later i link checkout screen here later
                         onProceedToCheckout(
@@ -179,6 +201,30 @@ fun CartScreen(
             }
         }
     }
+    if (showCoupon) {
+        AlertDialog(
+            onDismissRequest = { showCoupon = false },
+            title = { Text("Enter coupon") },
+            text = {
+                OutlinedTextField(
+                    value = couponInput,
+                    onValueChange = { couponInput = it; couponError = "" },
+                    label = { Text("Coupon code") },
+                    singleLine = true,
+                    isError = couponError.isNotEmpty(),
+                    supportingText = { Text(couponError) }
+                )
+            },
+            confirmButton = {
+                Button(enabled = couponInput.isNotBlank(), onClick = {
+                    val result = onApplyCoupon(couponInput)
+                    if (result.valid) showCoupon = false else couponError = result.message
+                }) { Text("Apply") }
+            },
+            dismissButton = { TextButton(onClick = { showCoupon = false }) { Text("Cancel") } }
+        )
+    }
+
 }
 
 // preview for cart screen
@@ -193,7 +239,8 @@ fun CartScreenPreview() {
             ),
             selectedRestaurantName = "Dash & Dine @ AMK St 44",
             orderMode = OrderMode.DELIVERY,
-            appliedCoupon = "AniqCoupon",
+            appliedCoupon = "ANIQCOUPON",
+            couponResult = CouponResult(150, "Coupon applied", true),
             onUpdateQuantity = { _, _ -> },
             onRemoveItem = {},
             onBrowseMenu = {},

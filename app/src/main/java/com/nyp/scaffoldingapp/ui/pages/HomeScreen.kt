@@ -36,12 +36,9 @@ fun HomeScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    onSelectPromotion: (ApiPromotion) -> Unit = {}
 ) {
-    // save the id instead of the whole promotion so rotation still works
-    var selectedPromotionId by rememberSaveable { mutableStateOf<Int?>(null) }
-    val selectedPromotion = promotions.find { it.id == selectedPromotionId }
-
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         state = listState,
@@ -97,7 +94,7 @@ fun HomeScreen(
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(promotions, key = { it.id }) { promotion ->
-                        HomePromotionCard(promotion, { selectedPromotionId = promotion.id })
+                        HomePromotionCard(promotion, { onSelectPromotion(promotion) })
                     }
                 }
             }
@@ -135,25 +132,7 @@ fun HomeScreen(
         }
     }
 
-    // show the offer first without applying a coupon to the cart
-    if (selectedPromotion != null) {
-        AlertDialog(
-            onDismissRequest = { selectedPromotionId = null },
-            title = { Text(selectedPromotion.title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(selectedPromotion.description)
-                    Text("Ends ${selectedPromotion.endDate}")
-                    val coupon = selectedPromotion.coupon
-                    if (coupon != null) Text("Coupon code: ${coupon.code}")
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { selectedPromotionId = null; onBrowseMenu() }) { Text("Browse menu") }
-            },
-            dismissButton = { TextButton(onClick = { selectedPromotionId = null }) { Text("Close") } }
-        )
-    }
+
 }
 
 @Composable

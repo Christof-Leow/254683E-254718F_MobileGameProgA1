@@ -72,7 +72,10 @@ fun MenuScreen(
     onCategoryChange: (String?) -> Unit = {},
     sort: MenuSort = MenuSort.RATING,
     onSortChange: (MenuSort) -> Unit = {},
-    canSortByDistance: Boolean = false
+    canSortByDistance: Boolean = false,
+    onBrowseCoupons: () -> Unit = {},
+    offerLabel: String? = null,
+    onClearOffer: () -> Unit = {}
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
 
@@ -123,6 +126,13 @@ fun MenuScreen(
             }
         }
 
+        TextButton(onClick = onBrowseCoupons) { Text("Browse coupons") }
+        if (offerLabel != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text(offerLabel); Text("Showing food included in this offer", style = MaterialTheme.typography.bodySmall) }
+                TextButton(onClick = onClearOffer) { Text("Clear offer") }
+            }
+        }
         TextButton(onClick = onSelectOutlet) { Text(outletLabel + "  >") }
 
         OutlinedTextField(

@@ -180,6 +180,9 @@ fun AppScaffold(
     var menuFilter by rememberSaveable { mutableStateOf("All") }
     var menuCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var menuSort by rememberSaveable { mutableStateOf(MenuSort.RATING) }
+    var showCoupons by rememberSaveable { mutableStateOf(false) }
+    var selectedPromotionId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var filterPromotionId by rememberSaveable { mutableStateOf<Int?>(null) }
     var outletSearch by rememberSaveable { mutableStateOf("") }
 
     // keep the scroll position when switching tabs
@@ -200,6 +203,11 @@ fun AppScaffold(
     val current = state
     val data = (current as? UiState.Ready)?.data
     val foods = if (data != null) viewModel.getFoods(data) else emptyList()
+    val promotions = if (data != null) viewModel.getPromotions(data) else emptyList()
+    val selectedPromotion = promotions.find { it.id == selectedPromotionId }
+    val filterPromotion = promotions.find { it.id == filterPromotionId }
+    val menuFoods = if (data != null && filterPromotion != null) viewModel.promotionFoods(data, filterPromotion) else foods
+    val couponResult = viewModel.couponResult(data, viewModel.appliedCoupon)
     val selectedRestaurant = data?.restaurants?.find {
         it.id == viewModel.selectedRestaurantId && it.isActive
     }
@@ -230,15 +238,21 @@ fun AppScaffold(
         val readyData = data ?: return
         if (!viewModel.canSelectOutlet(readyData, outlet, mode, selectedFoodId)) return
         if (!viewModel.selectRestaurant(outlet, mode)) return
-        if (openMenuAfterOutlet) selectedTab = Tab.MENU
+        if (openMenuAfterOutlet) {
+            filterPromotionId = null
+            showCoupons = false
+            selectedTab = Tab.MENU
+        }
         closeOutlets()
     }
 
     // close the extra screen first before going back to home
-    BackHandler(enabled = showOutlets || selectedFoodId != null || selectedTab != Tab.HOME) {
+    BackHandler(enabled = showOutlets || selectedFoodId != null || selectedPromotionId != null || (selectedTab == Tab.MENU && showCoupons) || selectedTab != Tab.HOME) {
         when {
             showOutlets -> closeOutlets()
             selectedFoodId != null -> selectedFoodId = null
+            selectedPromotionId != null -> selectedPromotionId = null
+            selectedTab == Tab.MENU && showCoupons -> showCoupons = false
             else -> selectedTab = Tab.HOME
         }
     }
@@ -246,7 +260,7 @@ fun AppScaffold(
     Scaffold(
         bottomBar = {
             // only show the navigation bar on the four main pages
-            if (!showOutlets && selectedFoodId == null) {
+            if (!showOutlets && selectedFoodId == null && selectedPromotionId == null) {
                 NavigationBar {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -305,8 +319,24 @@ fun AppScaffold(
                         }
                     } else null
                 )
+            } else if (selectedPromotionId != null) {
+                PromotionDetailScreen(
+                    promotion = selectedPromotion,
+                    categories = data?.categories.orEmpty(), foods = data?.foods.orEmpty(), restaurants = data?.restaurants.orEmpty(),
+                    onBack = { selectedPromotionId = null },
+                    onBrowse = {
+                        filterPromotionId = if (selectedPromotion?.coupon != null) selectedPromotionId else null
+                        selectedPromotionId = null
+                        selectedTab = Tab.MENU
+                        showCoupons = false
+                        menuSearch = ""
+                        menuFilter = "All"
+                        menuCategory = null
+                        menuListState.requestScrollToItem(0)
+                    }
+                )
             } else if (selectedFoodId != null) {
-                val food = foods.find { it.id == selectedFoodId }
+                val food = (if (selectedTab == Tab.MENU && filterPromotion != null) menuFoods else foods).find { it.id == selectedFoodId }
                 if (food != null) {
                     FoodDetailView(
                         food = food,
@@ -333,21 +363,28 @@ fun AppScaffold(
                 when (selectedTab) {
                     Tab.HOME -> HomeScreen(
                         outletLabel = outletLabel,
-                        onBrowseMenu = { selectedTab = Tab.MENU },
+                        onBrowseMenu = { filterPromotionId = null; showCoupons = false; selectedTab = Tab.MENU },
                         onSelectOutlet = { openOutlets(it) },
                         promotions = if (data != null) viewModel.getHomePromotions(data) else emptyList(),
                         topFoods = viewModel.getTopRatedFoods(foods),
                         activeOrder = viewModel.orders.firstOrNull { it.status != OrderStatus.COMPLETED },
                         onSelectFood = { selectedFoodId = it.id },
                         onTrackOrder = { selectedTab = Tab.PROFILE },
+                        onSelectPromotion = { selectedPromotionId = it.id },
                         isLoading = current is UiState.Loading,
                         errorMessage = errorMessage,
                         onRetry = { viewModel.load() },
                         listState = homeListState
                     )
 
-                    Tab.MENU -> MenuScreen(
-                        foods = foods,
+                    Tab.MENU -> if (showCoupons) {
+                        CouponScreen(promotions.filter { it.coupon != null }, { selectedPromotionId = it.id }, { showCoupons = false },
+                            current is UiState.Loading, errorMessage, { viewModel.load() })
+                    } else MenuScreen(
+                        foods = menuFoods,
+                        onBrowseCoupons = { showCoupons = true },
+                        offerLabel = filterPromotion?.title,
+                        onClearOffer = { filterPromotionId = null; menuListState.requestScrollToItem(0) },
                         favouriteIds = viewModel.favouriteIds,
                         onToggleFavourite = { viewModel.toggleFavourite(it) },
                         onSelectFood = { selectedFoodId = it.id },
@@ -386,17 +423,22 @@ fun AppScaffold(
                         selectedRestaurantName = selectedRestaurant?.name ?: "No outlet selected",
                         orderMode = viewModel.orderMode,
                         appliedCoupon = viewModel.appliedCoupon,
+                        couponResult = couponResult,
+                        onApplyCoupon = { viewModel.applyCoupon(data, it) },
+                        onRemoveCoupon = { viewModel.appliedCoupon = null },
+                        canCheckout = selectedRestaurant != null && data != null && (viewModel.appliedCoupon == null || couponResult.valid),
                         outletDeliveryFee = (selectedRestaurant?.deliveryFeeCents ?: 0) / 100.0,
                         onChangeOutlet = { openOutlets(null) },
                         onUpdateQuantity = { foodId, delta -> viewModel.updateQuantity(foodId, delta) },
                         onRemoveItem = { viewModel.removeItem(it) },
-                        onBrowseMenu = { selectedTab = Tab.MENU },
-                        onProceedToCheckout = { subtotal, deliveryFee, total ->
+                        onBrowseMenu = { filterPromotionId = null; showCoupons = false; selectedTab = Tab.MENU },
+                        onProceedToCheckout = { _, deliveryFee, total ->
                             if (selectedRestaurant != null) {
                                 onCheckout(
                                     selectedRestaurant.name,
                                     "2 Ang Mo Kio Ave 8",
-                                    subtotal,
+                                    // checkout only takes subtotal and fee so pass the discounted food total
+                                    (total - deliveryFee).coerceAtLeast(0.0),
                                     deliveryFee,
                                     total
                                 )
@@ -439,7 +481,7 @@ fun AppScaffold(
                     Text("Subtotal: $${String.format("%.2f", change.oldSubtotal)} to $${String.format("%.2f", change.newSubtotal)}")
                     Text("Delivery fee: $${String.format("%.2f", change.oldFee)} to $${String.format("%.2f", change.newFee)}")
                     Text("Total before discounts: $${String.format("%.2f", change.oldSubtotal + change.oldFee)} to $${String.format("%.2f", change.newSubtotal + change.newFee)}")
-                    if (viewModel.appliedCoupon != null) Text("Your coupon will be removed")
+                    if (viewModel.appliedCoupon != null) Text("Your coupon will be checked again")
                 }
             },
             confirmButton = {
