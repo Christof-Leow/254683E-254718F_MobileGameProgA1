@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyp.scaffoldingapp.R
 import com.nyp.scaffoldingapp.data.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -44,13 +45,23 @@ class DashViewModel : ViewModel() {
     val cartItems = mutableStateListOf<CartItem>()
     val orders = mutableStateListOf<Order>()
 
+    var cartChecked by mutableStateOf(false)
+        private set
+
     init {
         load()
     }
 
-    fun load() {
-        viewModelScope.launch {
-            _state.value = UiState.Loading
+    private var loadJob: Job? = null
+
+    fun load(checkCart: Boolean = false) {
+        loadJob?.cancel()
+        cartChecked = false
+        val checkedItems = cartItems.toList()
+        val checkedOutlet = selectedRestaurantId
+        val checkedMode = orderMode
+        _state.value = UiState.Loading
+        loadJob = viewModelScope.launch {
 
             try {
                 val categories = DashApi.fetchCategories()
@@ -68,6 +79,8 @@ class DashViewModel : ViewModel() {
                 )
 
                 _state.value = UiState.Ready(data)
+                cartChecked = checkCart && checkedItems == cartItems &&
+                    checkedOutlet == selectedRestaurantId && checkedMode == orderMode
 
             } catch (e: SocketTimeoutException) {
                 _state.value = UiState.Failed(
@@ -182,7 +195,10 @@ class DashViewModel : ViewModel() {
 
     fun applyCoupon(data: DashData?, code: String): CouponResult {
         val result = couponResult(data, code)
-        if (result.valid) appliedCoupon = data?.promotions?.find { it.coupon?.code?.equals(code.trim(), true) == true }?.coupon?.code
+        if (result.valid) {
+            cartChecked = false
+            appliedCoupon = data?.promotions?.find { it.coupon?.code?.equals(code.trim(), true) == true }?.coupon?.code
+        }
         return result
     }
 
@@ -256,15 +272,17 @@ class DashViewModel : ViewModel() {
     }
 
     fun selectRestaurant(restaurant: ApiRestaurant, mode: OrderMode): Boolean {
+        cartChecked = false
         val current = _state.value as? UiState.Ready ?: return false
         if (!canSelectOutlet(current.data, restaurant, mode, null) || !isOutletOpen(restaurant)) return false
         // only update the cart after the user confirms the changes
         if (selectedRestaurantId != restaurant.id || orderMode != mode) {
             val change = previewCartChange(current.data, restaurant, mode)
+            val hadItems = cartItems.isNotEmpty()
             cartItems.clear()
             cartItems.addAll(change.updated)
-            // keep the code unless the new outlet has none of the cart items
-            if (cartItems.isEmpty()) appliedCoupon = null
+            // choosing the first outlet should not remove the coupon before adding food
+            if (hadItems && cartItems.isEmpty()) appliedCoupon = null
         }
         selectedRestaurantId = restaurant.id
         orderMode = mode
@@ -273,6 +291,7 @@ class DashViewModel : ViewModel() {
 
     // go back to browsing all food only when there is no active cart
     fun clearOrderingContext() {
+        cartChecked = false
         if (cartItems.isNotEmpty()) return
         selectedRestaurantId = null
         orderMode = null
@@ -287,6 +306,7 @@ class DashViewModel : ViewModel() {
     }
 
     fun addToCart(food: FoodItem, qty: Int) {
+        cartChecked = false
         // do not add food using the starting price from the global menu
         if (selectedRestaurantId == null || orderMode == null || qty <= 0) return
         val current = _state.value as? UiState.Ready ?: return
@@ -298,14 +318,15 @@ class DashViewModel : ViewModel() {
         if (index >= 0) {
             cartItems[index] = cartItems[index].copy(
                 food = actualFood,
-                quantity = cartItems[index].quantity + qty
+                quantity = (cartItems[index].quantity + qty.coerceAtMost(99)).coerceAtMost(99)
             )
         } else {
-            cartItems.add(CartItem(actualFood, qty))
+            cartItems.add(CartItem(actualFood, qty.coerceAtMost(99)))
         }
     }
 
     fun updateQuantity(foodId: Int, delta: Int) {
+        cartChecked = false
         val index = cartItems.indexOfFirst {
             it.food.id == foodId
         }
@@ -317,7 +338,7 @@ class DashViewModel : ViewModel() {
                 cartItems.removeAt(index)
             } else {
                 cartItems[index] = cartItems[index].copy(
-                    quantity = newQty
+                    quantity = newQty.coerceAtMost(99)
                 )
             }
         }
@@ -325,14 +346,46 @@ class DashViewModel : ViewModel() {
     }
 
     fun removeItem(foodId: Int) {
+        cartChecked = false
         cartItems.removeAll {
             it.food.id == foodId
         }
         if (cartItems.isEmpty()) appliedCoupon = null
     }
 
+    // compare the food in the cart with the latest menu from the server
+    fun cartIssues(data: DashData?): Map<Int, String> {
+        if (data == null) return emptyMap()
+        return findCartIssues(cartItems, getFoods(data))
+    }
+
+    // do not silently change the price the user agreed to earlier
+    fun acceptCartPrices(data: DashData) {
+        val latest = getFoods(data)
+        for (index in cartItems.indices) {
+            val old = cartItems[index]
+            val food = latest.find { it.id == old.food.id && it.isAvailable } ?: continue
+            cartItems[index] = old.copy(food = food)
+        }
+        cartChecked = false
+    }
+
+    fun cartProblem(data: DashData?): String? {
+        if (data == null) return "Order data unavailable"
+        if (cartItems.isEmpty()) return "Your cart is empty"
+        val outlet = data.restaurants.find { it.id == selectedRestaurantId && it.isActive }
+            ?: return "Choose an available outlet"
+        val mode = orderMode ?: return "Choose an order method"
+        if (!canSelectOutlet(data, outlet, mode, null)) return "This order method is no longer available"
+        if (!isOutletOpen(outlet)) return "This outlet is closed. Choose another outlet."
+        if (cartIssues(data).isNotEmpty()) return "Review the changes to your cart"
+        if (appliedCoupon != null && !couponResult(data, appliedCoupon).valid) return "Review your coupon"
+        return null
+    }
+
     // temporary order placement until checkout screen is linked
     fun placeOrder(restaurantName: String, total: Double) {
+        cartChecked = false
 
         if (cartItems.isNotEmpty()) {
 
@@ -359,6 +412,7 @@ class DashViewModel : ViewModel() {
     }
 
     fun logout() {
+        cartChecked = false
         selectedRestaurantId = null
         orderMode = null
         cartItems.clear()

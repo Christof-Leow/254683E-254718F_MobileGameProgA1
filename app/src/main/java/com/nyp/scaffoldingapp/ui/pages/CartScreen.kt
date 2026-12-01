@@ -61,7 +61,14 @@ fun CartScreen(
     couponResult: CouponResult = CouponResult(),
     onApplyCoupon: (String) -> CouponResult = { CouponResult(message = "Coupon unavailable") },
     onRemoveCoupon: () -> Unit = {},
-    canCheckout: Boolean = true
+    canCheckout: Boolean = true,
+    cartChecked: Boolean = false,
+    cartIssues: Map<Int, String> = emptyMap(),
+    cartProblem: String? = null,
+    checking: Boolean = false,
+    checkError: String? = null,
+    onCheckOrder: () -> Unit = {},
+    onAcceptPrices: () -> Unit = {}
 ) {
     val subtotal = cartItems.sumOf { it.food.price * it.quantity }
     val deliveryFee = if (orderMode == OrderMode.DELIVERY && cartItems.isNotEmpty()) outletDeliveryFee else 0.0
@@ -70,6 +77,7 @@ fun CartScreen(
     var showCoupon by rememberSaveable { mutableStateOf(false) }
     var couponInput by rememberSaveable { mutableStateOf("") }
     var couponError by rememberSaveable { mutableStateOf("") }
+    var pendingRemoveId by rememberSaveable { mutableStateOf<Int?>(null) }
     val total = (subtotal - discount + deliveryFee).coerceAtLeast(0.0)
 
     Column(
@@ -99,7 +107,7 @@ fun CartScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("ur cart empty", style = MaterialTheme.typography.titleMedium)
+                Text("Your cart is empty", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(onClick = onBrowseMenu) {
                     Text("Browse Menu")
@@ -134,33 +142,46 @@ fun CartScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(item.food.name, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = "$${String.format("%.2f", item.food.price)}",
+                                    text = "$${String.format("%.2f", item.food.price)} each",
                                     color = MaterialTheme.colorScheme.primary
                                 )
+                                Text("Item total: $${String.format("%.2f", item.food.price * item.quantity)}")
+                                cartIssues[item.food.id]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedButton(onClick = { onUpdateQuantity(item.food.id, -1) }) { Text("-") }
+                                    OutlinedButton(enabled = !checking, onClick = {
+                                        if (item.quantity == 1) pendingRemoveId = item.food.id
+                                        else onUpdateQuantity(item.food.id, -1)
+                                    }) { Text("-") }
                                     Text("${item.quantity}", modifier = Modifier.padding(horizontal = 10.dp))
-                                    OutlinedButton(onClick = { onUpdateQuantity(item.food.id, 1) }) { Text("+") }
+                                    OutlinedButton(enabled = !checking && item.quantity < 99 && item.food.id !in cartIssues, onClick = { onUpdateQuantity(item.food.id, 1) }) { Text("+") }
                                 }
-                            }
-                            TextButton(onClick = { onRemoveItem(item.food.id) }) {
-                                Text("Remove")
+                                TextButton(enabled = !checking, onClick = { pendingRemoveId = item.food.id }) {
+                                    Text("Remove")
+                                }
                             }
                         }
                     }
                 }
-            }
-
+                item {
             Column(modifier = Modifier.padding(vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { couponInput = appliedCoupon.orEmpty(); couponError = ""; showCoupon = true }) {
+                    TextButton(enabled = !checking, onClick = { couponInput = appliedCoupon.orEmpty(); couponError = ""; showCoupon = true }) {
                         Text(if (appliedCoupon == null) "Add coupon" else "Change coupon")
                     }
-                    if (appliedCoupon != null) TextButton(onClick = onRemoveCoupon) { Text("Remove coupon") }
+                    if (appliedCoupon != null) TextButton(enabled = !checking, onClick = onRemoveCoupon) { Text("Remove coupon") }
                 }
                 if (appliedCoupon != null && couponResult.valid) Text("Applied: $appliedCoupon", color = MaterialTheme.colorScheme.primary)
                 if (appliedCoupon != null && !couponResult.valid) Text(couponResult.message + ". Update your cart or remove the coupon to continue.", color = MaterialTheme.colorScheme.error)
-                if (!canCheckout && (appliedCoupon == null || couponResult.valid)) Text("Order data unavailable. Try again from the menu.")
+                if (checking) Text("Checking prices and availability...")
+                else if (checkError != null) Text(checkError, color = MaterialTheme.colorScheme.error)
+                else if (cartProblem != null) Text(cartProblem, color = MaterialTheme.colorScheme.error)
+                else if (cartChecked) Text("Order checked. Review your total before paying.", color = MaterialTheme.colorScheme.primary)
+                if (!checking && cartChecked) {
+                    TextButton(onClick = onCheckOrder) { Text("Check again") }
+                }
+                if (cartIssues.values.any { it.startsWith("Price changed") }) {
+                    TextButton(onClick = onAcceptPrices, enabled = !checking) { Text("Accept updated prices") }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Subtotal")
                     Text("$${String.format("%.2f", subtotal)}")
@@ -173,33 +194,42 @@ fun CartScreen(
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("${orderMode?.label ?: "Order"} Fee")
-                    Text("$${String.format("%.2f", deliveryFee)}")
+                    Text(if (checking || checkError != null) "Pending check" else "$${String.format("%.2f", deliveryFee)}")
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Total", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text("$${String.format("%.2f", total)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(if (checking || checkError != null) "Pending check" else "$${String.format("%.2f", total)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(
-                    enabled = canCheckout,
+                    enabled = !checking && (!cartChecked || canCheckout),
                     onClick = {
-                        // later i link checkout screen here later
-                        onProceedToCheckout(
-                            subtotal,
-                            deliveryFee,
-                            total
-                        )
+                        // check the server first so we do not send an old order to checkout
+                        if (!cartChecked) onCheckOrder()
+                        else onProceedToCheckout(subtotal, deliveryFee, total)
                     },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Text("Proceed to payment", fontWeight = FontWeight.Bold)
+                    Text(if (checking) "Checking order..." else if (!cartChecked) "Check order" else "Proceed to payment", fontWeight = FontWeight.Bold)
+                }
+            }
                 }
             }
         }
+    }
+    val removing = cartItems.find { it.food.id == pendingRemoveId }
+    if (removing != null) {
+        AlertDialog(
+            onDismissRequest = { pendingRemoveId = null },
+            title = { Text("Remove ${removing.food.name}?") },
+            text = { Text("This will remove all of this item from your cart.") },
+            confirmButton = { TextButton(onClick = { onRemoveItem(removing.food.id); pendingRemoveId = null }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel") } }
+        )
     }
     if (showCoupon) {
         AlertDialog(

@@ -431,14 +431,21 @@ fun AppScaffold(
                         couponResult = couponResult,
                         onApplyCoupon = { viewModel.applyCoupon(data, it) },
                         onRemoveCoupon = { viewModel.appliedCoupon = null },
-                        canCheckout = selectedRestaurant != null && data != null && (viewModel.appliedCoupon == null || couponResult.valid),
+                        canCheckout = viewModel.cartProblem(data) == null,
+                        cartChecked = viewModel.cartChecked,
+                        cartIssues = viewModel.cartIssues(data),
+                        cartProblem = viewModel.cartProblem(data),
+                        checking = current is UiState.Loading,
+                        checkError = errorMessage,
+                        onCheckOrder = { viewModel.load(checkCart = true) },
+                        onAcceptPrices = { if (data != null) viewModel.acceptCartPrices(data) },
                         outletDeliveryFee = (selectedRestaurant?.deliveryFeeCents ?: 0) / 100.0,
                         onChangeOutlet = { openOutlets(null) },
                         onUpdateQuantity = { foodId, delta -> viewModel.updateQuantity(foodId, delta) },
                         onRemoveItem = { viewModel.removeItem(it) },
                         onBrowseMenu = { filterPromotionId = null; showCoupons = false; selectedTab = Tab.MENU },
                         onProceedToCheckout = { _, deliveryFee, total ->
-                            if (selectedRestaurant != null) {
+                            if (selectedRestaurant != null && viewModel.cartChecked && viewModel.cartProblem((viewModel.state.value as? UiState.Ready)?.data) == null) {
                                 onCheckout(
                                     selectedRestaurant.name,
                                     "2 Ang Mo Kio Ave 8",
