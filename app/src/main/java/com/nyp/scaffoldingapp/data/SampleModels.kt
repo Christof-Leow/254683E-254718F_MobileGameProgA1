@@ -15,7 +15,11 @@ data class FoodItem(
     val description: String,
     @DrawableRes val imageRes: Int,
     val imageUrl: String = "",
-    val isStartingPrice: Boolean = false
+    val isStartingPrice: Boolean = false,
+    val isAvailable: Boolean = true,
+    val availableOutletCount: Int = 1,
+    val isSpicy: Boolean = false,
+    val allergens: List<String> = emptyList()
 )
 
 // data class for one restaurant outlet

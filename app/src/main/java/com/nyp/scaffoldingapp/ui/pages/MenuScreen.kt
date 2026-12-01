@@ -1,6 +1,9 @@
 package com.nyp.scaffoldingapp.ui.pages
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,8 +20,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -33,12 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.nyp.scaffoldingapp.data.FoodItem
+import com.nyp.scaffoldingapp.data.MenuSort
+import com.nyp.scaffoldingapp.data.sortMenuFoods
 import com.nyp.scaffoldingapp.data.SampleData
 import com.nyp.scaffoldingapp.ui.components.FoodRow
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
@@ -53,9 +54,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 fun MenuScreen(
     foods: List<FoodItem>,
     favouriteIds: Set<Int>,
-    appliedCoupon: String?,
     onToggleFavourite: (Int) -> Unit,
-    onApplyCoupon: (String) -> Unit,
     onSelectFood: (FoodItem) -> Unit,
     onSelectOutlet: () -> Unit = {},
     outletLabel: String = "All outlets",
@@ -67,21 +66,30 @@ fun MenuScreen(
     onSearchChange: (String) -> Unit = {},
     selectedFilter: String = "All",
     onFilterChange: (String) -> Unit = {},
-    listState: LazyListState = rememberLazyListState()
+    listState: LazyListState = rememberLazyListState(),
+    categories: List<String> = emptyList(),
+    selectedCategory: String? = null,
+    onCategoryChange: (String?) -> Unit = {},
+    sort: MenuSort = MenuSort.RATING,
+    onSortChange: (MenuSort) -> Unit = {}
 ) {
-    var showPromoDialog by rememberSaveable { mutableStateOf(false) }
+    var showSort by rememberSaveable { mutableStateOf(false) }
 
     val filters = listOf("All", "Halal", "Under $5", "Favourites")
     val filtered = foods.filter { item ->
-        val matchesSearch = item.name.contains(search, ignoreCase = true)
+        val matchesSearch = item.name.contains(search.trim(), ignoreCase = true) ||
+            item.description.contains(search.trim(), ignoreCase = true)
         val matchesFilter = when (selectedFilter) {
             "Halal" -> item.isHalal
             "Under $5" -> item.price < 5.0
             "Favourites" -> item.id in favouriteIds
             else -> true
         }
-        matchesSearch && matchesFilter
+        matchesSearch && matchesFilter && (selectedCategory == null || item.category == selectedCategory)
     }
+
+    // keep sold out food at the bottom regardless of the chosen sort
+    val sorted = sortMenuFoods(filtered, sort)
 
     Column(
         modifier = modifier
@@ -100,12 +108,16 @@ fun MenuScreen(
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
-            // opens promo coupon popup
-            TextButton(
-                onClick = { showPromoDialog = true },
-                enabled = !isLoading && errorMessage == null
-            ) {
-                Text(if (appliedCoupon == null) "View Deal" else "15% Applied")
+            Box {
+                TextButton(onClick = { showSort = true }) { Text("Sort: ${sort.label}") }
+                DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                    MenuSort.entries.forEach { option ->
+                        DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                            onSortChange(option)
+                            showSort = false
+                        })
+                    }
+                }
             }
         }
 
@@ -121,31 +133,18 @@ fun MenuScreen(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // horizontal row for sale promo banners (just placehodler for now)
-        val promos = listOf(
-            "CHICKEN RICE SALE!! 10% OFF!",
-            "15% OFF MALAY CUISINE - AniqCoupon"
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(promos) { promo ->
-                Card(
-                    onClick = { showPromoDialog = true },
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
-                    modifier = Modifier.width(260.dp)
-                ) {
-                    Text(
-                        text = promo,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(14.dp)
-                    )
-                }
+        // categories come from the api instead of being hardcoded
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item {
+                if (selectedCategory == null) Button(onClick = { onCategoryChange(null) }) { Text("All categories") }
+                else OutlinedButton(onClick = { onCategoryChange(null) }) { Text("All categories") }
+            }
+            items(categories, key = { it }) { category ->
+                if (selectedCategory == category) Button(onClick = { onCategoryChange(category) }) { Text(category) }
+                else OutlinedButton(onClick = { onCategoryChange(category) }) { Text(category) }
             }
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         // horizontal filter buttons
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,6 +206,7 @@ fun MenuScreen(
                 TextButton(onClick = {
                     onSearchChange("")
                     onFilterChange("All")
+                    onCategoryChange(null)
                 }) {
                     Text("Reset Filters")
                 }
@@ -217,7 +217,7 @@ fun MenuScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(filtered, key = { it.id }) { food ->
+                items(sorted, key = { it.id }) { food ->
                     FoodRow(
                         food = food,
                         isFavourite = food.id in favouriteIds,
@@ -230,27 +230,6 @@ fun MenuScreen(
         }
     }
 
-    // popup dialog for promo coupon
-    if (showPromoDialog) {
-        AlertDialog( // alert dialogue draw the popup
-            onDismissRequest = { showPromoDialog = false },
-            title = { Text("15% OFF Deal") },
-            text = { Text("Use coupon AniqCoupon for 15% off Malay Cuisines and local favourites.") },
-            confirmButton = {
-                Button(onClick = {
-                    onApplyCoupon("AniqCoupon")
-                    showPromoDialog = false
-                }) {
-                    Text("Apply Coupon")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPromoDialog = false }) {
-                    Text("Close")
-                }
-            }
-        )
-    }
 }
 
 // detail view when user taps a dish
@@ -262,7 +241,8 @@ fun FoodDetailView(
     onToggleFavourite: () -> Unit,
     onAddToCart: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    onChooseOutlet: () -> Unit = {}
+    onChooseOutlet: () -> Unit = {},
+    outletLabel: String = "All outlets"
 ) {
     var quantity by rememberSaveable { mutableIntStateOf(1) }
     var showAddedDialog by rememberSaveable { mutableStateOf(false) }
@@ -282,56 +262,71 @@ fun FoodDetailView(
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        // scroll the food info while keeping the order button at the bottom
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Spacer(modifier = Modifier.height(12.dp))
 
-        OnlineImage(
-            imageUrl = food.imageUrl,
-            fallbackRes = food.imageRes,
-            contentDescription = food.name,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp)
-                .clip(RoundedCornerShape(16.dp))
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = food.name,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+            OnlineImage(
+                imageUrl = food.imageUrl,
+                fallbackRes = food.imageRes,
+                contentDescription = food.name,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(16.dp))
             )
-            // only choose quantity once the actual price is known
-            if (!food.isStartingPrice) Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { if (quantity > 1) quantity-- }) { Text("-") }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = "$quantity",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 12.dp)
+                    text = food.name,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold
                 )
-                OutlinedButton(onClick = { quantity++ }) { Text("+") }
+                // only choose quantity once the actual price is known
+                if (!food.isStartingPrice && food.isAvailable) Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(onClick = { if (quantity > 1) quantity-- }) { Text("-") }
+                    Text(
+                        text = "$quantity",
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    )
+                    OutlinedButton(onClick = { quantity++ }) { Text("+") }
+                }
             }
+
+            Text(
+                text = if (food.isStartingPrice || !food.isAvailable) "★ ${food.rating}" else "★ ${food.rating} • ${food.prepMins} mins prep",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 6.dp)
+            )
+
+            Text(
+                text = food.description,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(food.category, style = MaterialTheme.typography.titleMedium)
+            Text(if (food.isHalal) "Halal" else "Not marked halal")
+            Text(if (food.isSpicy) "Spicy" else "Not spicy")
+            Text("Allergens", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(if (food.allergens.isEmpty()) "No allergens listed" else food.allergens.joinToString(", "))
+            Text("Ordering", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            Text(outletLabel)
+            if (!food.isAvailable) Text("Sold out at this outlet", color = MaterialTheme.colorScheme.error)
+            else if (food.isStartingPrice) Text("Available at ${food.availableOutletCount} outlet(s). Select an outlet for the actual price.")
+            TextButton(onClick = onChooseOutlet) { Text("Choose another outlet") }
         }
-
-        Text(
-            text = if (food.isStartingPrice) "★ ${food.rating}" else "★ ${food.rating} • ${food.prepMins} mins prep",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 6.dp)
-        )
-
-        Text(
-            text = food.description,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(top = 6.dp)
-        )
-
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -340,24 +335,24 @@ fun FoodDetailView(
         ) {
             Text(
                 text = (if (food.isStartingPrice) "From " else "") +
-                    "$${String.format("%.2f", food.price * (if (food.isStartingPrice) 1 else quantity))}",
+                    "$${String.format("%.2f", food.price * (if (food.isStartingPrice || !food.isAvailable) 1 else quantity))}",
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Button(
                 onClick = {
-                    if (food.isStartingPrice) onChooseOutlet() else showAddedDialog = true
+                    if (food.isStartingPrice || !food.isAvailable) onChooseOutlet() else showAddedDialog = true
                 },
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.height(50.dp)
             ) {
-                Text(if (food.isStartingPrice) "Choose Outlet" else "Add To Cart", fontWeight = FontWeight.Bold)
+                Text(if (food.isStartingPrice || !food.isAvailable) "Choose Outlet" else "Add To Cart", fontWeight = FontWeight.Bold)
             }
         }
     }
 
     // popup to confirm the quantity before adding to cart
-    if (showAddedDialog) {
+    if (showAddedDialog && food.isAvailable && !food.isStartingPrice) {
         AlertDialog( // ALERT! (so got popup)
             onDismissRequest = { showAddedDialog = false },
             title = { Text("Add to Cart?") },
@@ -382,10 +377,9 @@ fun MenuScreenPreview() {
         MenuScreen(
             foods = SampleData.foods,
             favouriteIds = setOf(1, 3),
-            appliedCoupon = null,
             onToggleFavourite = {},
-            onApplyCoupon = {},
-            onSelectFood = {}
+            onSelectFood = {},
+            categories = SampleData.foods.map { it.category }.distinct()
         )
     }
 }

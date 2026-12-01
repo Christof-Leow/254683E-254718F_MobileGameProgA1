@@ -105,22 +105,31 @@ class DashViewModel : ViewModel() {
                 ?: continue
 
             var cheapestPrice: Int? = null
+            var unavailablePrice: Int? = null
             var prepMins = 0
+            val availableOutlets = mutableSetOf<Int>()
 
-            // one food may be sold at multiple outlets so only keep its cheapest price
+            // count each outlet once even if it has more than one menu item for the food
             for (item in data.menuItems) {
-                if (item.foodId != food.id || !item.isAvailable) continue
+                if (item.foodId != food.id) continue
                 if (selectedRestaurantId != null && item.restaurantId != selectedRestaurantId) continue
                 val outlet = data.restaurants.find { it.id == item.restaurantId && it.isActive }
                     ?: continue
                 val price = getPrice(item, outlet, orderMode) ?: continue
+                if (!item.isAvailable) {
+                    if (unavailablePrice == null || price < unavailablePrice) unavailablePrice = price
+                    continue
+                }
+                availableOutlets.add(outlet.id)
                 if (cheapestPrice == null || price < cheapestPrice) {
                     cheapestPrice = price
                     prepMins = item.prepMins
                 }
             }
 
-            val price = cheapestPrice ?: continue
+            // show sold out food only when looking at a specific outlet
+            val price = cheapestPrice ?: if (selectedRestaurantId != null) unavailablePrice else null
+            if (price == null) continue
             // local images for now
             val image = if (food.id == 101) R.drawable.food_nasi_lemak
             else R.drawable.ic_launcher_foreground
@@ -136,7 +145,11 @@ class DashViewModel : ViewModel() {
                 description = food.description,
                 imageRes = image,
                 imageUrl = food.imageUrl,
-                isStartingPrice = selectedRestaurantId == null || orderMode == null
+                isStartingPrice = selectedRestaurantId == null || orderMode == null,
+                isAvailable = cheapestPrice != null,
+                availableOutletCount = availableOutlets.size,
+                isSpicy = food.isSpicy,
+                allergens = food.allergens
             ))
         }
         return foods
@@ -144,7 +157,7 @@ class DashViewModel : ViewModel() {
 
     // use ratings since we do not have actual sales data
     fun getTopRatedFoods(foods: List<FoodItem>): List<FoodItem> {
-        return foods.sortedWith(compareByDescending<FoodItem> { it.rating }.thenBy { it.name }).take(5)
+        return foods.filter { it.isAvailable }.sortedWith(compareByDescending<FoodItem> { it.rating }.thenBy { it.name }).take(5)
     }
 
     // only show promotions that are active today and meant for home
@@ -235,7 +248,7 @@ class DashViewModel : ViewModel() {
         // do not add food using the starting price from the global menu
         if (selectedRestaurantId == null || orderMode == null || qty <= 0) return
         val current = _state.value as? UiState.Ready ?: return
-        val actualFood = getFoods(current.data).find { it.id == food.id } ?: return
+        val actualFood = getFoods(current.data).find { it.id == food.id && it.isAvailable } ?: return
         val index = cartItems.indexOfFirst {
             it.food.id == food.id
         }

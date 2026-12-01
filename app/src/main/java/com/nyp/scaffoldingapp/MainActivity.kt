@@ -112,6 +112,8 @@ fun AppScaffold(
     // keep the search and filters when switching tabs
     var menuSearch by rememberSaveable { mutableStateOf("") }
     var menuFilter by rememberSaveable { mutableStateOf("All") }
+    var menuCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuSort by rememberSaveable { mutableStateOf(MenuSort.RATING) }
     var outletSearch by rememberSaveable { mutableStateOf("") }
 
     // keep the scroll position when switching tabs
@@ -243,6 +245,7 @@ fun AppScaffold(
                         onBack = { selectedFoodId = null },
                         onToggleFavourite = { viewModel.toggleFavourite(food.id) },
                         onChooseOutlet = { openOutlets(null) },
+                        outletLabel = outletLabel,
                         onAddToCart = { qty ->
                             viewModel.addToCart(food, qty)
                             selectedFoodId = null
@@ -277,9 +280,7 @@ fun AppScaffold(
                     Tab.MENU -> MenuScreen(
                         foods = foods,
                         favouriteIds = viewModel.favouriteIds,
-                        appliedCoupon = viewModel.appliedCoupon,
                         onToggleFavourite = { viewModel.toggleFavourite(it) },
-                        onApplyCoupon = { viewModel.appliedCoupon = it },
                         onSelectFood = { selectedFoodId = it.id },
                         onSelectOutlet = { openOutlets(null) },
                         outletLabel = if (viewModel.selectedRestaurantId == null) "All outlets" else outletLabel,
@@ -290,7 +291,12 @@ fun AppScaffold(
                         onSearchChange = { menuSearch = it },
                         selectedFilter = menuFilter,
                         onFilterChange = { menuFilter = it },
-                        listState = menuListState
+                        listState = menuListState,
+                        categories = data?.categories?.filter { it.isActive }?.sortedBy { it.sortOrder }?.map { it.name } ?: emptyList(),
+                        selectedCategory = menuCategory,
+                        onCategoryChange = { menuCategory = it },
+                        sort = menuSort,
+                        onSortChange = { menuSort = it }
                     )
 
                     Tab.CART -> CartScreen(
