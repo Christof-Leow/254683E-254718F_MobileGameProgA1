@@ -37,7 +37,9 @@ enum class AppScreen {
     START,
     LOGIN,
     REGISTER,
-    HOME
+    HOME,
+    CHECKOUT,
+    CONFIRMATION,
 }
 
 class MainActivity : ComponentActivity() {
@@ -49,6 +51,26 @@ class MainActivity : ComponentActivity() {
                 // tracks if user is still on start screen
                 var currentScreen by rememberSaveable {
                     mutableStateOf(AppScreen.START)
+                }
+
+                var checkoutRestaurant by rememberSaveable {
+                    mutableStateOf("")
+                }
+
+                var checkoutAddress by rememberSaveable {
+                    mutableStateOf("")
+                }
+
+                var checkoutSubtotal by rememberSaveable {
+                    mutableDoubleStateOf(0.0)
+                }
+
+                var checkoutDeliveryFee by rememberSaveable {
+                    mutableDoubleStateOf(0.0)
+                }
+
+                var checkoutTotal by rememberSaveable {
+                    mutableDoubleStateOf(0.0)
                 }
 
                 when (currentScreen) {
@@ -90,11 +112,59 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppScreen.HOME -> {
+
                         AppScaffold(
+
                             onLogout = {
                                 currentScreen = AppScreen.START
+                            },
+
+                            onCheckout = {
+                                    restaurant,
+                                    address,
+                                    subtotal,
+                                    fee,
+                                    total ->
+
+                                checkoutRestaurant = restaurant
+                                checkoutAddress = address
+                                checkoutSubtotal = subtotal
+                                checkoutDeliveryFee = fee
+                                checkoutTotal = total
+
+                                currentScreen = AppScreen.CHECKOUT
                             }
                         )
+                    }
+
+                    AppScreen.CHECKOUT -> {
+
+                        CheckoutScreen(
+                            restaurantName = checkoutRestaurant,
+                            address = checkoutAddress,
+                            subtotal = checkoutSubtotal,
+                            deliveryFee = checkoutDeliveryFee,
+                            total = checkoutTotal,
+
+                            onBackClick = {
+                                currentScreen = AppScreen.HOME
+                            },
+
+                            onPayNow = {
+
+                                currentScreen = AppScreen.CONFIRMATION
+                            }
+                        )
+                    }
+
+                    AppScreen.CONFIRMATION -> {
+//                        ConfirmationScreen(
+//                            restaurantName = checkoutRestaurant,
+//                            total = checkoutTotal,
+//                            onDone = {
+//                                currentScreen = AppScreen.HOME
+//                            }
+//                        )
                     }
                 }
             }
@@ -104,7 +174,14 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppScaffold(
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    onCheckout: (
+        String,
+        String,
+        Double,
+        Double,
+        Double
+    ) -> Unit
 ) {
     // rotation screws this up for some reason so i need this.
     var selectedTab by rememberSaveable { mutableStateOf(Tab.HOME) }
@@ -292,15 +369,20 @@ fun AppScaffold(
                             selectedTab = Tab.HOME
                         },
 
-                        onProceedToCheckout = { total ->
-                            // temporary order placement until partner checkout screen is linked
+                        onProceedToCheckout = {
+                                subtotal,
+                                deliveryFee,
+                                total ->
+
                             if (selectedRestaurant != null) {
-                                viewModel.placeOrder(
+
+                                onCheckout(
                                     selectedRestaurant.name,
+                                    "2 Ang Mo Kio Ave 8",
+                                    subtotal,
+                                    deliveryFee,
                                     total
                                 )
-
-                                selectedTab = Tab.PROFILE
                             }
                         }
                     )
