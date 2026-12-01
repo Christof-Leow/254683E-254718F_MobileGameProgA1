@@ -4,7 +4,9 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Location
 import android.location.LocationManager
+import android.os.SystemClock
 import android.os.CancellationSignal
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -48,34 +50,62 @@ fun OutletLocation(coordinates: UserCoordinates?, onLocationChanged: (UserCoordi
         request = signal
         loading = true
         message = "Finding your location"
-        // use the android location service without google maps
-        try {
-            val provider = if (precise && manager.isProviderEnabled(LocationManager.GPS_PROVIDER)) LocationManager.GPS_PROVIDER
-            else LocationManager.NETWORK_PROVIDER
-            if (!manager.isProviderEnabled(provider)) {
+        // android limits the location accuracy based on the permission given
+        // try all available providers instead of waiting for only gps
+        val providers = listOf("fused", LocationManager.NETWORK_PROVIDER, LocationManager.GPS_PROVIDER)
+            .filter { provider ->
+                runCatching { manager.isProviderEnabled(provider) }.getOrDefault(false)
+            }
+
+        fun finish(location: Location, cached: Boolean) {
+            if (signal.isCanceled) return
+            signal.cancel()
+            request = null
+            loading = false
+            currentCallback(UserCoordinates(location.latitude, location.longitude, !precise))
+            message = if (cached) "Distances use a recent saved location." else "Distances are estimates from your current location."
+        }
+
+        // reuse a recent location if android already has one
+        val recent = (providers + LocationManager.PASSIVE_PROVIDER).distinct().mapNotNull { provider ->
+            runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
+        }.filter { location ->
+            val age = SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos
+            age >= 0 && age <= 120_000_000_000L
+        }.maxByOrNull { it.elapsedRealtimeNanos }
+        if (recent != null) {
+            finish(recent, true)
+            return
+        }
+
+        var remaining = providers.size
+        fun failed() {
+            remaining--
+            if (remaining <= 0 && !signal.isCanceled) {
+                signal.cancel()
+                request = null
                 loading = false
                 currentCallback(null)
-                message = "Location provider unavailable. Search manually or try again."
-                return
+                message = "Could not find location. Try again or search manually."
             }
-            manager.getCurrentLocation(provider, signal, context.mainExecutor) { location ->
-                if (!signal.isCanceled) {
-                    loading = false
-                    request = null
-                    if (location == null) {
-                        currentCallback(null)
-                        message = "Could not find location. Try again or search manually."
-                    } else {
-                        currentCallback(UserCoordinates(location.latitude, location.longitude, !precise))
-                        message = "Distances are estimates from your current location."
+        }
+        if (providers.isEmpty()) {
+            failed()
+            return
+        }
+        // each provider needs its own cancellation signal
+        val signals = providers.map { CancellationSignal() }
+        signal.setOnCancelListener { signals.forEach { it.cancel() } }
+        providers.forEachIndexed { index, provider ->
+            try {
+                manager.getCurrentLocation(provider, signals[index], context.mainExecutor) { location ->
+                    if (!signal.isCanceled) {
+                        if (location != null) finish(location, false) else failed()
                     }
                 }
+            } catch (e: Exception) {
+                failed()
             }
-        } catch (e: Exception) {
-            signal.cancel()
-            loading = false
-            currentCallback(null)
-            message = "Location unavailable. Search manually or try again."
         }
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locate() }
@@ -83,7 +113,7 @@ fun OutletLocation(coordinates: UserCoordinates?, onLocationChanged: (UserCoordi
     LaunchedEffect(request) {
         val signal = request
         if (signal != null && loading) {
-            delay(15000)
+            delay(30000)
             signal.cancel()
             request = null
             loading = false
