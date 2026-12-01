@@ -46,7 +46,11 @@ fun CartScreen(
     onUpdateQuantity: (Int, Int) -> Unit,
     onRemoveItem: (Int) -> Unit,
     onBrowseMenu: () -> Unit,
-    onProceedToCheckout: (Double) -> Unit,
+    onProceedToCheckout: (
+        Double,  // subtotal
+        Double,  // deliveryFee
+        Double   // total
+    ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val subtotal = cartItems.sumOf { it.food.price * it.quantity }
@@ -156,7 +160,11 @@ fun CartScreen(
                 Button(
                     onClick = {
                         // later i link checkout screen here later
-                        onProceedToCheckout(total)
+                        onProceedToCheckout(
+                            subtotal,
+                            deliveryFee,
+                            total
+                        )
                     },
                     modifier = Modifier
                         .fillMaxWidth()
@@ -186,7 +194,7 @@ fun CartScreenPreview() {
             onUpdateQuantity = { _, _ -> },
             onRemoveItem = {},
             onBrowseMenu = {},
-            onProceedToCheckout = {}
+            onProceedToCheckout = { _, _, _ -> }
         )
     }
 }
