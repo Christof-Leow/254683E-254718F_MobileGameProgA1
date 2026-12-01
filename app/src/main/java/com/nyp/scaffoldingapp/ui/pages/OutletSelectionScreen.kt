@@ -18,7 +18,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.nyp.scaffoldingapp.data.OutletSort
+import com.nyp.scaffoldingapp.data.UserCoordinates
+import com.nyp.scaffoldingapp.data.sortOutlets
+import com.nyp.scaffoldingapp.ui.components.OutletLocation
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -55,9 +62,21 @@ fun OutletSelectionScreen(
     onQueryChange: (String) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
     onBack: () -> Unit = {},
-    onBrowseAll: (() -> Unit)? = null
+    onBrowseAll: (() -> Unit)? = null,
+    coordinates: UserCoordinates? = null,
+    onLocationChanged: (UserCoordinates?) -> Unit = {}
 ) {
-    val filtered = restaurants.filter {
+    var sort by rememberSaveable { mutableStateOf(OutletSort.NAME) }
+    var showSort by remember { mutableStateOf(false) }
+    val options = OutletSort.entries.filter {
+        when (it) {
+            OutletSort.NEAREST, OutletSort.FURTHEST -> coordinates != null
+            OutletSort.PRICE, OutletSort.TOTAL -> restaurants.any { r -> r.foodPrice != null || r.compatibleSubtotal != null } && orderMode != null
+            else -> true
+        }
+    }
+    val actualSort = if (sort in options) sort else OutletSort.NAME
+    val filtered = sortOutlets(restaurants, actualSort).filter {
         it.name.contains(query, ignoreCase = true) ||
                 it.address.contains(query, ignoreCase = true)
     }
@@ -113,6 +132,19 @@ fun OutletSelectionScreen(
         Spacer(modifier = Modifier.height(10.dp))
 
         if (orderMode == null) Text("Choose delivery or takeaway first")
+        OutletLocation(coordinates, onLocationChanged)
+        Box {
+            OutlinedButton(onClick = { showSort = true }) { Text("Sort: ${actualSort.label}") }
+            DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
+                options.forEach { option ->
+                    DropdownMenuItem(text = { Text(option.label) }, onClick = {
+                        sort = option
+                        showSort = false
+                        listState.requestScrollToItem(0)
+                    })
+                }
+            }
+        }
 
         OutlinedTextField(
             value = query,
@@ -225,11 +257,27 @@ fun OutletSelectionScreen(
                                 modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
                             )
 
+                            Text(if (outlet.isOpen) "Open" else "Closed", fontWeight = FontWeight.Bold)
+                            Text(outlet.distanceKm?.let { "Estimated distance: ${String.format("%.1f", it)} km" } ?: "Distance unavailable")
+                            if (orderMode == OrderMode.DELIVERY) {
+                                Text("Delivery fee: $${String.format("%.2f", outlet.deliveryFee)}")
+                                val distance = outlet.distanceKm
+                                Text(when {
+                                    distance == null -> "Delivery range not verified"
+                                    distance > outlet.deliveryRadiusKm -> "Current location may be outside delivery range"
+                                    else -> "Current location is within estimated delivery range"
+                                }, style = MaterialTheme.typography.bodySmall)
+                            }
+                            outlet.foodPrice?.let { Text("Food price: $${String.format("%.2f", it)}") }
+                            outlet.compatibleSubtotal?.let { Text("Compatible cart subtotal: $${String.format("%.2f", it)}") }
+                            if (outlet.removedCount > 0) Text("${outlet.removedCount} food types unavailable from your cart")
+                            val price = outlet.foodPrice ?: outlet.compatibleSubtotal
+                            if (price != null && orderMode != null) Text("Estimated total: $${String.format("%.2f", price + outlet.deliveryFee)}")
                             Button(
                                 onClick = { onSelectRestaurant(outlet) },
-                                enabled = orderMode != null,
+                                enabled = orderMode != null && outlet.isOpen,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (isSelected) "Use Selected Outlet" else "Select for Order") }
+                            ) { Text(if (!outlet.isOpen) "Closed" else if (isSelected) "Use Selected Outlet" else "Select for Order") }
                         }
                     }
                 }

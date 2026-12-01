@@ -19,7 +19,8 @@ data class FoodItem(
     val isAvailable: Boolean = true,
     val availableOutletCount: Int = 1,
     val isSpicy: Boolean = false,
-    val allergens: List<String> = emptyList()
+    val allergens: List<String> = emptyList(),
+    val nearestOutletKm: Double? = null
 )
 
 // data class for one restaurant outlet
@@ -27,10 +28,17 @@ data class Restaurant(
     val id: Int,
     val name: String,
     val address: String,
-    val distanceKm: Double,
+    val distanceKm: Double?,
     val hours: String,
     val promoTag: String,
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    val isOpen: Boolean = true,
+    val deliveryFee: Double = 0.0,
+    val deliveryRadiusKm: Double = 0.0,
+    val foodPrice: Double? = null,
+    val compatibleSubtotal: Double? = null,
+    val removedCount: Int = 0
+
 )
 
 // data class for one item inside the cart

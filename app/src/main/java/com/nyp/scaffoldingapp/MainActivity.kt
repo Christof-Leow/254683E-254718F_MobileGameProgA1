@@ -6,6 +6,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,7 +30,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
  */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
     HOME("Home", R.drawable.ic_home),
-    NEARBY("Nearby", R.drawable.ic_list),
+    MENU("Menu", R.drawable.ic_list),
     CART("Cart", R.drawable.ic_star),
     PROFILE("Profile", R.drawable.ic_email)
 }
@@ -168,209 +170,229 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppScaffold(
     onLogout: () -> Unit = {},
-    onCheckout: (
-        String,
-        String,
-        Double,
-        Double,
-        Double
-    ) -> Unit
+    onCheckout: (String, String, Double, Double, Double) -> Unit
 ) {
     // rotation screws this up for some reason so i need this.
     var selectedTab by rememberSaveable { mutableStateOf(Tab.HOME) }
 
     // keep the search and filters when switching tabs
-    var homeSearch by rememberSaveable { mutableStateOf("") }
-    var homeFilter by rememberSaveable { mutableStateOf("All") }
-    var nearbySearch by rememberSaveable { mutableStateOf("") }
+    var menuSearch by rememberSaveable { mutableStateOf("") }
+    var menuFilter by rememberSaveable { mutableStateOf("All") }
+    var menuCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var menuSort by rememberSaveable { mutableStateOf(MenuSort.RATING) }
+    var outletSearch by rememberSaveable { mutableStateOf("") }
 
     // keep the scroll position when switching tabs
     val homeListState = rememberLazyListState()
-    val nearbyListState = rememberLazyListState()
+    val menuListState = rememberLazyListState()
+    val outletListState = rememberLazyListState()
+
+    // keep the food id here so outlet selection can return to the same food
+    var selectedFoodId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var showOutlets by rememberSaveable { mutableStateOf(false) }
+    // only change the actual order method after the user confirms an outlet
+    var pendingMode by rememberSaveable { mutableStateOf<OrderMode?>(null) }
+    var pendingOutletId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var openMenuAfterOutlet by rememberSaveable { mutableStateOf(false) }
 
     val viewModel: DashViewModel = viewModel()
     val state by viewModel.state.collectAsState()
+    val current = state
+    val data = (current as? UiState.Ready)?.data
+    val foods = if (data != null) viewModel.getFoods(data) else emptyList()
+    val selectedRestaurant = data?.restaurants?.find {
+        it.id == viewModel.selectedRestaurantId && it.isActive
+    }
+    val outletLabel = if (viewModel.selectedRestaurantId == null) {
+        "Select an outlet"
+    } else {
+        val name = selectedRestaurant?.name ?: "Selected outlet"
+        "$name - ${viewModel.orderMode?.label.orEmpty()}"
+    }
+    val errorMessage = (current as? UiState.Failed)?.message
 
-    // back from other tabs returns to home and back from home exits
-    BackHandler(enabled = selectedTab != Tab.HOME) {
-        selectedTab = Tab.HOME
+    fun openOutlets(mode: OrderMode?) {
+        pendingMode = mode ?: viewModel.orderMode
+        outletSearch = ""
+        outletListState.requestScrollToItem(0)
+        // go to the menu after using the delivery or takeaway button on home
+        openMenuAfterOutlet = selectedTab == Tab.HOME && mode != null && selectedFoodId == null
+        showOutlets = true
+    }
+
+    fun closeOutlets() {
+        showOutlets = false
+        pendingOutletId = null
+        openMenuAfterOutlet = false
+    }
+
+    fun chooseOutlet(outlet: ApiRestaurant, mode: OrderMode) {
+        val readyData = data ?: return
+        if (!viewModel.canSelectOutlet(readyData, outlet, mode, selectedFoodId)) return
+        if (!viewModel.selectRestaurant(outlet, mode)) return
+        if (openMenuAfterOutlet) selectedTab = Tab.MENU
+        closeOutlets()
+    }
+
+    // close the extra screen first before going back to home
+    BackHandler(enabled = showOutlets || selectedFoodId != null || selectedTab != Tab.HOME) {
+        when {
+            showOutlets -> closeOutlets()
+            selectedFoodId != null -> selectedFoodId = null
+            else -> selectedTab = Tab.HOME
+        }
     }
 
     Scaffold(
         bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { tab ->
-                    NavigationBarItem(
-                        selected = selectedTab == tab,
-                        onClick = { selectedTab = tab },
-                        icon = {
-                            // Icon() tints the image with the theme colour,
-                            // which is what gives you selected / unselected
-                            // states for free. Use Image() instead if you
-                            // want the picture's own colours.
-                            Icon(
-                                painter = painterResource(tab.icon),
-                                contentDescription = tab.label
-                            )
-                        },
-                        label = { Text(tab.label) }
-                    )
+            // only show the navigation bar on the four main pages
+            if (!showOutlets && selectedFoodId == null) {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = selectedTab == tab,
+                            onClick = { selectedTab = tab },
+                            icon = {
+                                Icon(painter = painterResource(tab.icon), contentDescription = tab.label)
+                            },
+                            label = { Text(tab.label) }
+                        )
+                    }
                 }
             }
         }
     ) { padding ->
-        // Use the padding Scaffold gives you, or your content hides behind
-        // the navigation bar.
-        Box(Modifier
-            .padding(padding)
-            .fillMaxSize()) {
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            if (showOutlets) {
+                val restaurants = if (data != null) {
+                    viewModel.getRestaurants(data, pendingMode, selectedFoodId)
+                } else emptyList()
 
-            val current = state
-
-            // only get the food list when data is ready
-            val foods = if (current is UiState.Ready) {
-                viewModel.getFoods(current.data)
-            } else {
-                emptyList()
-            }
-
-            when (selectedTab) {
-
-                Tab.HOME -> HomeScreen(
-                    foods = foods,
-                    favouriteIds = viewModel.favouriteIds,
-                    appliedCoupon = viewModel.appliedCoupon,
-                    onToggleFavourite = { id ->
-                        viewModel.toggleFavourite(id)
-                    },
-                    onApplyCoupon = { code ->
-                        viewModel.appliedCoupon = code
-                    },
-                    onAddToCart = { food, qty ->
-                        viewModel.addToCart(food, qty)
+                OutletSelectionScreen(
+                    restaurants = restaurants,
+                    selectedRestaurantId = viewModel.selectedRestaurantId,
+                    orderMode = pendingMode,
+                    onChangeOrderMode = { pendingMode = it; outletListState.requestScrollToItem(0) },
+                    coordinates = viewModel.userCoordinates,
+                    onLocationChanged = { viewModel.userCoordinates = it },
+                    onSelectRestaurant = { outlet ->
+                        val restaurant = data?.restaurants?.find { it.id == outlet.id }
+                        val mode = pendingMode
+                        if (restaurant != null && mode != null) {
+                            // changing the outlet or mode can affect everything in the cart
+                            if (viewModel.cartItems.isNotEmpty() &&
+                                (viewModel.selectedRestaurantId != restaurant.id || viewModel.orderMode != mode)
+                            ) {
+                                pendingOutletId = restaurant.id
+                            } else {
+                                chooseOutlet(restaurant, mode)
+                            }
+                        }
                     },
                     isLoading = current is UiState.Loading,
-                    errorMessage = if (current is UiState.Failed) {
-                        current.message
-                    } else {
-                        null
-                    },
+                    errorMessage = errorMessage,
                     onRetry = { viewModel.load() },
-
-                    // keep the search filters and scroll position
-                    search = homeSearch,
-                    onSearchChange = { homeSearch = it },
-                    selectedFilter = homeFilter,
-                    onFilterChange = { homeFilter = it },
-                    listState = homeListState
+                    query = outletSearch,
+                    onQueryChange = { outletSearch = it },
+                    listState = outletListState,
+                    onBack = { closeOutlets() },
+                    onBrowseAll = if (selectedFoodId == null && viewModel.cartItems.isEmpty() &&
+                        viewModel.selectedRestaurantId != null) {
+                        {
+                            viewModel.clearOrderingContext()
+                            selectedTab = Tab.MENU
+                            closeOutlets()
+                        }
+                    } else null
                 )
-
-                Tab.NEARBY -> {
-
-                    // only get the outlets when the data is ready
-                    val restaurants = if (current is UiState.Ready) {
-                        viewModel.getRestaurants(current.data)
-                    } else {
-                        emptyList()
-                    }
-
-                    val selectedRestaurant = if (current is UiState.Ready) {
-                        current.data.restaurants.find {
-                            it.id == viewModel.selectedRestaurantId &&
-                                    it.isActive
+            } else if (selectedFoodId != null) {
+                val food = foods.find { it.id == selectedFoodId }
+                if (food != null) {
+                    FoodDetailView(
+                        food = food,
+                        isFavourite = food.id in viewModel.favouriteIds,
+                        onBack = { selectedFoodId = null },
+                        onToggleFavourite = { viewModel.toggleFavourite(food.id) },
+                        onChooseOutlet = { openOutlets(null) },
+                        outletLabel = outletLabel,
+                        onAddToCart = { qty ->
+                            viewModel.addToCart(food, qty)
+                            selectedFoodId = null
                         }
-                    } else {
-                        null
-                    }
-
-                    NearbyScreen(
-                        restaurants = restaurants,
-                        selectedRestaurantId = viewModel.selectedRestaurantId,
-                        orderMode = viewModel.orderMode,
-
-                        onChangeOrderMode = { mode ->
-                            if (selectedRestaurant != null) {
-
-                                if (mode == OrderMode.DELIVERY &&
-                                    selectedRestaurant.supportsDelivery
-                                ) {
-                                    viewModel.changeOrderMode(mode)
-
-                                } else if (mode == OrderMode.PICKUP &&
-                                    selectedRestaurant.supportsPickup
-                                ) {
-                                    viewModel.changeOrderMode(mode)
-                                }
-                            }
-                        },
-
-                        onSelectRestaurant = { outlet ->
-
-                            if (current is UiState.Ready) {
-                                val restaurant = current.data.restaurants.find {
-                                    it.id == outlet.id
-                                }
-
-                                if (restaurant != null) {
-                                    viewModel.selectRestaurant(restaurant)
-                                }
-                            }
-                        },
-
-                        isLoading = current is UiState.Loading,
-
-                        errorMessage = if (current is UiState.Failed) {
-                            current.message
-                        } else {
-                            null
-                        },
-
-                        onRetry = { viewModel.load() },
-
-                        // keep the search and scroll position
-                        query = nearbySearch,
-                        onQueryChange = { nearbySearch = it },
-                        listState = nearbyListState
                     )
-                }
-
-                Tab.CART -> {
-
-                    val selectedRestaurant = if (current is UiState.Ready) {
-                        current.data.restaurants.find {
-                            it.id == viewModel.selectedRestaurantId &&
-                                    it.isActive
-                        }
-                    } else {
-                        null
+                } else if (current is UiState.Loading) {
+                    LoadingSkeleton()
+                } else {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(errorMessage ?: "This food is no longer available")
+                        if (errorMessage != null) Button(onClick = { viewModel.load() }) { Text("Retry") }
+                        TextButton(onClick = { selectedFoodId = null }) { Text("Back") }
                     }
+                }
+            } else {
+                when (selectedTab) {
+                    Tab.HOME -> HomeScreen(
+                        outletLabel = outletLabel,
+                        onBrowseMenu = { selectedTab = Tab.MENU },
+                        onSelectOutlet = { openOutlets(it) },
+                        promotions = if (data != null) viewModel.getHomePromotions(data) else emptyList(),
+                        topFoods = viewModel.getTopRatedFoods(foods),
+                        activeOrder = viewModel.orders.firstOrNull { it.status != OrderStatus.COMPLETED },
+                        onSelectFood = { selectedFoodId = it.id },
+                        onTrackOrder = { selectedTab = Tab.PROFILE },
+                        isLoading = current is UiState.Loading,
+                        errorMessage = errorMessage,
+                        onRetry = { viewModel.load() },
+                        listState = homeListState
+                    )
 
-                    CartScreen(
+                    Tab.MENU -> MenuScreen(
+                        foods = foods,
+                        favouriteIds = viewModel.favouriteIds,
+                        onToggleFavourite = { viewModel.toggleFavourite(it) },
+                        onSelectFood = { selectedFoodId = it.id },
+                        onSelectOutlet = { openOutlets(null) },
+                        outletLabel = if (viewModel.selectedRestaurantId == null) "All outlets" else outletLabel,
+                        isLoading = current is UiState.Loading,
+                        errorMessage = errorMessage,
+                        onRetry = { viewModel.load() },
+                        search = menuSearch,
+                        onSearchChange = { menuSearch = it },
+                        selectedFilter = menuFilter,
+                        onFilterChange = { menuFilter = it },
+                        listState = menuListState,
+                        categories = data?.categories?.filter { it.isActive }?.sortedBy { it.sortOrder }?.map { it.name } ?: emptyList(),
+                        selectedCategory = menuCategory,
+                        onCategoryChange = { category ->
+                            if (menuCategory != category) {
+                                menuCategory = category
+                                // reset the scroll when the new list is shown
+                                menuListState.requestScrollToItem(0)
+                            }
+                        },
+                        sort = menuSort,
+                        canSortByDistance = viewModel.userCoordinates != null && viewModel.selectedRestaurantId == null,
+                        onSortChange = { sort ->
+                            if (menuSort != sort) {
+                                menuSort = sort
+                                // reset the scroll when the new list is shown
+                                menuListState.requestScrollToItem(0)
+                            }
+                        }
+                    )
+
+                    Tab.CART -> CartScreen(
                         cartItems = viewModel.cartItems,
-                        selectedRestaurantName = selectedRestaurant?.name
-                            ?: "No outlet selected",
+                        selectedRestaurantName = selectedRestaurant?.name ?: "No outlet selected",
                         orderMode = viewModel.orderMode,
                         appliedCoupon = viewModel.appliedCoupon,
-
-                        onUpdateQuantity = { foodId, delta ->
-                            viewModel.updateQuantity(foodId, delta)
-                        },
-
-                        onRemoveItem = { foodId ->
-                            viewModel.removeItem(foodId)
-                        },
-
-                        onBrowseMenu = {
-                            selectedTab = Tab.HOME
-                        },
-
-                        onProceedToCheckout = {
-                                subtotal,
-                                deliveryFee,
-                                total ->
-
+                        outletDeliveryFee = (selectedRestaurant?.deliveryFeeCents ?: 0) / 100.0,
+                        onChangeOutlet = { openOutlets(null) },
+                        onUpdateQuantity = { foodId, delta -> viewModel.updateQuantity(foodId, delta) },
+                        onRemoveItem = { viewModel.removeItem(it) },
+                        onBrowseMenu = { selectedTab = Tab.MENU },
+                        onProceedToCheckout = { subtotal, deliveryFee, total ->
                             if (selectedRestaurant != null) {
-
                                 onCheckout(
                                     selectedRestaurant.name,
                                     "2 Ang Mo Kio Ave 8",
@@ -381,20 +403,52 @@ fun AppScaffold(
                             }
                         }
                     )
-                }
 
-                Tab.PROFILE -> ProfileScreen(
-                    userName = "Aniq", // placeholder, I don't even know if we are having account system
-                    userEmail = "aniq@gmail.com",
-                    orders = viewModel.orders,
-                    faqs = SampleData.faqs,
-                    onLogout = {
-                        viewModel.logout()
-                        onLogout()
-                    }
-                )
+                    Tab.PROFILE -> ProfileScreen(
+                        userName = "Aniq", // placeholder, i dont even know if we are having account system
+                        userEmail = "aniq@gmail.com",
+                        orders = viewModel.orders,
+                        faqs = SampleData.faqs,
+                        onLogout = {
+                            viewModel.logout()
+                            onLogout()
+                        }
+                    )
+                }
             }
         }
+    }
+
+    val pendingOutlet = data?.restaurants?.find { it.id == pendingOutletId }
+    val mode = pendingMode
+    if (data != null && pendingOutlet != null && mode != null) {
+        val change = viewModel.previewCartChange(data, pendingOutlet, mode)
+        // show what will change before touching the cart
+        AlertDialog(
+            onDismissRequest = { pendingOutletId = null },
+            title = { Text("Change your order?") },
+            text = {
+                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    Text("${pendingOutlet.name} - ${mode.label}")
+                    change.original.forEach { old ->
+                        val new = change.updated.find { it.food.id == old.food.id }
+                        Text(if (new == null) "${old.food.name} x${old.quantity} - will be removed"
+                        else "${old.food.name} x${old.quantity}: $${String.format("%.2f", old.food.price)} to $${String.format("%.2f", new.food.price)} each")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text("Subtotal: $${String.format("%.2f", change.oldSubtotal)} to $${String.format("%.2f", change.newSubtotal)}")
+                    Text("Delivery fee: $${String.format("%.2f", change.oldFee)} to $${String.format("%.2f", change.newFee)}")
+                    Text("Total before discounts: $${String.format("%.2f", change.oldSubtotal + change.oldFee)} to $${String.format("%.2f", change.newSubtotal + change.newFee)}")
+                    if (viewModel.appliedCoupon != null) Text("Your coupon will be removed")
+                }
+            },
+            confirmButton = {
+                Button(enabled = isOutletOpen(pendingOutlet), onClick = { chooseOutlet(pendingOutlet, mode) }) { Text("Change") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingOutletId = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 

@@ -51,10 +51,12 @@ fun CartScreen(
         Double,  // deliveryFee
         Double   // total
     ) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    outletDeliveryFee: Double = 2.50,
+    onChangeOutlet: (() -> Unit)? = null
 ) {
     val subtotal = cartItems.sumOf { it.food.price * it.quantity }
-    val deliveryFee = if (orderMode == OrderMode.DELIVERY && cartItems.isNotEmpty()) 2.50 else 0.0
+    val deliveryFee = if (orderMode == OrderMode.DELIVERY && cartItems.isNotEmpty()) outletDeliveryFee else 0.0
     val discount = if (appliedCoupon == "AniqCoupon") subtotal * 0.15 else 0.0 // placeholder
     val total = (subtotal - discount + deliveryFee).coerceAtLeast(0.0)
 
@@ -76,6 +78,7 @@ fun CartScreen(
             color = MaterialTheme.colorScheme.primary
         )
 
+        if (onChangeOutlet != null) TextButton(onClick = onChangeOutlet) { Text("Change outlet or order method") }
         Spacer(modifier = Modifier.height(12.dp))
 
         if (cartItems.isEmpty()) {

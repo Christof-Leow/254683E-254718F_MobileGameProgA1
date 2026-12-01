@@ -71,7 +71,8 @@ fun MenuScreen(
     selectedCategory: String? = null,
     onCategoryChange: (String?) -> Unit = {},
     sort: MenuSort = MenuSort.RATING,
-    onSortChange: (MenuSort) -> Unit = {}
+    onSortChange: (MenuSort) -> Unit = {},
+    canSortByDistance: Boolean = false
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
 
@@ -89,7 +90,8 @@ fun MenuScreen(
     }
 
     // keep sold out food at the bottom regardless of the chosen sort
-    val sorted = sortMenuFoods(filtered, sort)
+    val activeSort = if (sort == MenuSort.NEAREST && !canSortByDistance) MenuSort.RATING else sort
+    val sorted = sortMenuFoods(filtered, activeSort)
 
     Column(
         modifier = modifier
@@ -109,9 +111,9 @@ fun MenuScreen(
                 fontWeight = FontWeight.Bold
             )
             Box {
-                TextButton(onClick = { showSort = true }) { Text("Sort: ${sort.label}") }
+                TextButton(onClick = { showSort = true }) { Text("Sort: ${activeSort.label}") }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
-                    MenuSort.entries.forEach { option ->
+                    MenuSort.entries.filter { it != MenuSort.NEAREST || canSortByDistance }.forEach { option ->
                         DropdownMenuItem(text = { Text(option.label) }, onClick = {
                             onSortChange(option)
                             showSort = false
