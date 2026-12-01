@@ -14,7 +14,8 @@ data class FoodItem(
     val isHalal: Boolean,
     val description: String,
     @DrawableRes val imageRes: Int,
-    val imageUrl: String = ""
+    val imageUrl: String = "",
+    val isStartingPrice: Boolean = false
 )
 
 // data class for one restaurant outlet
@@ -37,7 +38,7 @@ data class CartItem(
 // enum for pickup or delivery choice
 enum class OrderMode(val label: String) {
     DELIVERY("Delivery"),
-    PICKUP("Pickup")
+    PICKUP("Takeaway")
 }
 
 // enum for live order tracking steps
@@ -81,8 +82,8 @@ object SampleData {
     )
 
     val faqs = listOf(
-        FaqItem(1, "How do I place an order?", "Pick an outlet in Nearby, add dishes from Home, and tap Proceed to Checkout in Cart."),
-        FaqItem(2, "Can I switch between Delivery and Pickup?", "Yes, toggle Delivery or Pickup at the top of the Nearby or Cart page."),
+        FaqItem(1, "How do I place an order?", "Browse the Menu, select an outlet and order method, then add food to your cart."),
+        FaqItem(2, "Can I switch between Delivery and Pickup?", "Yes, open outlet selection from Home or Menu and choose Delivery or Takeaway."),
         FaqItem(3, "How do I track my order?", "Check your active order progress bar inside the Profile tab after paying.")
     )
 }

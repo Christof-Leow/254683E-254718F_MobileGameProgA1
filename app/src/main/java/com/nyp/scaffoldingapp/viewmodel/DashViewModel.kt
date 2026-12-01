@@ -31,8 +31,11 @@ class DashViewModel : ViewModel() {
     private val _state = MutableStateFlow<UiState>(UiState.Loading)
     val state: StateFlow<UiState> = _state
 
-    var selectedRestaurantId by mutableStateOf(1)
-    var orderMode by mutableStateOf(OrderMode.DELIVERY)
+    // null means the user has not picked an outlet or order method yet
+    var selectedRestaurantId by mutableStateOf<Int?>(null)
+        private set
+    var orderMode by mutableStateOf<OrderMode?>(null)
+        private set
     var favouriteIds by mutableStateOf(emptySet<Int>())
     var appliedCoupon by mutableStateOf<String?>(null)
 
@@ -62,17 +65,6 @@ class DashViewModel : ViewModel() {
                     promotions
                 )
 
-                // select the first available outlet
-                val activeRestaurants = restaurants.filter {
-                    it.isActive && (it.supportsDelivery || it.supportsPickup)
-                }
-
-                if (activeRestaurants.isNotEmpty()) {
-                    val restaurant = activeRestaurants[0]
-
-                    selectRestaurant(restaurant)
-                }
-
                 _state.value = UiState.Ready(data)
 
             } catch (e: SocketTimeoutException) {
@@ -89,69 +81,84 @@ class DashViewModel : ViewModel() {
         }
     }
 
-    // get the food sold at the selected outlet
+    // get the price only if the outlet supports this order method
+    private fun getPrice(item: ApiMenuItem, outlet: ApiRestaurant, mode: OrderMode?): Int? {
+        val pickup = if (outlet.supportsPickup) item.pickupPriceCents else null
+        val delivery = if (outlet.supportsDelivery) item.deliveryPriceCents else null
+
+        return when (mode) {
+            OrderMode.PICKUP -> pickup
+            OrderMode.DELIVERY -> delivery
+            null -> listOfNotNull(pickup, delivery).minOrNull()
+        }
+    }
+
+    // show all food until the user picks an outlet
     fun getFoods(data: DashData): List<FoodItem> {
         val foods = mutableListOf<FoodItem>()
 
-        val menu = data.menuItems.filter {
-            it.restaurantId == selectedRestaurantId && it.isAvailable
-        }
+        for (food in data.foods) {
+            if (!food.isActive) continue
+            val category = data.categories.find { it.id == food.categoryId && it.isActive }
+                ?: continue
 
-        for (menuItem in menu) {
+            var cheapestPrice: Int? = null
+            var prepMins = 0
 
-            val food = data.foods.find {
-                it.id == menuItem.foodId && it.isActive
-            }
-
-            if (food != null) {
-
-                val category = data.categories.find {
-                    it.id == food.categoryId && it.isActive
-                }
-
-                val price = if (orderMode == OrderMode.DELIVERY) {
-                    menuItem.deliveryPriceCents
-                } else {
-                    menuItem.pickupPriceCents
-                }
-
-                if (category != null && price != null) {
-
-                    // local images for now
-                    val image = if (food.id == 101) {
-                        R.drawable.food_nasi_lemak
-                    } else {
-                        R.drawable.ic_launcher_foreground
-                    }
-
-                    foods.add(
-                        FoodItem(
-                            id = food.id,
-                            name = food.name,
-                            category = category.name,
-                            price = price / 100.0,
-                            rating = food.rating,
-                            prepMins = menuItem.prepMins,
-                            isHalal = food.isHalal,
-                            description = food.description,
-                            imageRes = image,
-                            imageUrl = food.imageUrl
-                        )
-                    )
+            // one food may be sold at multiple outlets so only keep its cheapest price
+            for (item in data.menuItems) {
+                if (item.foodId != food.id || !item.isAvailable) continue
+                if (selectedRestaurantId != null && item.restaurantId != selectedRestaurantId) continue
+                val outlet = data.restaurants.find { it.id == item.restaurantId && it.isActive }
+                    ?: continue
+                val price = getPrice(item, outlet, orderMode) ?: continue
+                if (cheapestPrice == null || price < cheapestPrice) {
+                    cheapestPrice = price
+                    prepMins = item.prepMins
                 }
             }
-        }
 
+            val price = cheapestPrice ?: continue
+            // local images for now
+            val image = if (food.id == 101) R.drawable.food_nasi_lemak
+            else R.drawable.ic_launcher_foreground
+
+            foods.add(FoodItem(
+                id = food.id,
+                name = food.name,
+                category = category.name,
+                price = price / 100.0,
+                rating = food.rating,
+                prepMins = prepMins,
+                isHalal = food.isHalal,
+                description = food.description,
+                imageRes = image,
+                imageUrl = food.imageUrl,
+                isStartingPrice = selectedRestaurantId == null || orderMode == null
+            ))
+        }
         return foods
     }
 
+    // only show outlets that can sell the selected food using the chosen mode
+    fun canSelectOutlet(data: DashData, outlet: ApiRestaurant, mode: OrderMode?, foodId: Int?): Boolean {
+        if (!outlet.isActive) return false
+        if (mode == OrderMode.DELIVERY && !outlet.supportsDelivery) return false
+        if (mode == OrderMode.PICKUP && !outlet.supportsPickup) return false
+        if (!outlet.supportsDelivery && !outlet.supportsPickup) return false
+        return foodId == null || data.menuItems.any {
+            it.restaurantId == outlet.id && it.foodId == foodId && it.isAvailable &&
+                getPrice(it, outlet, mode) != null
+        }
+    }
+
     // get all active outlets
-    fun getRestaurants(data: DashData): List<Restaurant> {
+    fun getRestaurants(data: DashData, mode: OrderMode? = null, foodId: Int? = null): List<Restaurant> {
         val restaurants = mutableListOf<Restaurant>()
 
         for (outlet in data.restaurants) {
 
-            if (outlet.isActive && (outlet.supportsPickup || outlet.supportsDelivery)) {
+            if (canSelectOutlet(data, outlet, mode, foodId)) {
                 restaurants.add(
                     Restaurant(
                         id = outlet.id,
@@ -169,40 +176,26 @@ class DashViewModel : ViewModel() {
         return restaurants
     }
 
-    fun selectRestaurant(restaurant: ApiRestaurant) {
+    fun selectRestaurant(restaurant: ApiRestaurant, mode: OrderMode) {
+        val current = _state.value as? UiState.Ready ?: return
+        if (!canSelectOutlet(current.data, restaurant, mode, null)) return
 
-        if (!restaurant.isActive) {
-            return
+        // one cart should only have food from one outlet and order method
+        if (selectedRestaurantId != restaurant.id || orderMode != mode) {
+            if (cartItems.isNotEmpty()) {
+                cartItems.clear()
+                appliedCoupon = null
+            }
         }
-
-        if (!restaurant.supportsDelivery && !restaurant.supportsPickup) {
-            return
-        }
-
-        // different outlets may have different food and prices
-        if (selectedRestaurantId != restaurant.id) {
-            cartItems.clear()
-            appliedCoupon = null
-        }
-
         selectedRestaurantId = restaurant.id
-
-        if (!restaurant.supportsDelivery) {
-            changeOrderMode(OrderMode.PICKUP)
-        } else if (!restaurant.supportsPickup) {
-            changeOrderMode(OrderMode.DELIVERY)
-        }
+        orderMode = mode
     }
 
-    fun changeOrderMode(mode: OrderMode) {
-
-        if (orderMode != mode) {
-            // pickup and delivery prices are different
-            cartItems.clear()
-            appliedCoupon = null
-
-            orderMode = mode
-        }
+    // go back to browsing all food only when there is no active cart
+    fun clearOrderingContext() {
+        if (cartItems.isNotEmpty()) return
+        selectedRestaurantId = null
+        orderMode = null
     }
 
     fun toggleFavourite(id: Int) {
@@ -214,16 +207,21 @@ class DashViewModel : ViewModel() {
     }
 
     fun addToCart(food: FoodItem, qty: Int) {
+        // do not add food using the starting price from the global menu
+        if (selectedRestaurantId == null || orderMode == null || qty <= 0) return
+        val current = _state.value as? UiState.Ready ?: return
+        val actualFood = getFoods(current.data).find { it.id == food.id } ?: return
         val index = cartItems.indexOfFirst {
             it.food.id == food.id
         }
 
         if (index >= 0) {
             cartItems[index] = cartItems[index].copy(
+                food = actualFood,
                 quantity = cartItems[index].quantity + qty
             )
         } else {
-            cartItems.add(CartItem(food, qty))
+            cartItems.add(CartItem(actualFood, qty))
         }
     }
 
@@ -251,7 +249,7 @@ class DashViewModel : ViewModel() {
         }
     }
 
-    // temporary order placement until partner checkout screen is linked
+    // temporary order placement until checkout screen is linked
     fun placeOrder(restaurantName: String, total: Double) {
 
         if (cartItems.isNotEmpty()) {
@@ -279,6 +277,8 @@ class DashViewModel : ViewModel() {
     }
 
     fun logout() {
+        selectedRestaurantId = null
+        orderMode = null
         cartItems.clear()
         orders.clear()
         favouriteIds = emptySet()

@@ -56,13 +56,13 @@ fun FoodRow(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${food.category} • ${food.prepMins} mins • ★ ${food.rating}" +
+                    text = food.category + (if (food.isStartingPrice) "" else " • ${food.prepMins} mins") + " • ★ ${food.rating}" +
                             if (food.isHalal) " • Halal" else "",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "$${String.format("%.2f", food.price)}",
+                    text = (if (food.isStartingPrice) "From " else "") + "$${String.format("%.2f", food.price)}",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,

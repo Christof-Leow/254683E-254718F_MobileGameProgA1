@@ -41,7 +41,7 @@ import com.nyp.scaffoldingapp.ui.components.OnlineImage
 fun CartScreen(
     cartItems: List<CartItem>,
     selectedRestaurantName: String,
-    orderMode: OrderMode,
+    orderMode: OrderMode?,
     appliedCoupon: String?,
     onUpdateQuantity: (Int, Int) -> Unit,
     onRemoveItem: (Int) -> Unit,
@@ -71,7 +71,7 @@ fun CartScreen(
             fontWeight = FontWeight.Bold
         )
         Text(
-            text = "${orderMode.label} • $selectedRestaurantName",
+            text = if (orderMode == null) selectedRestaurantName else "${orderMode.label} • $selectedRestaurantName",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.primary
         )
@@ -148,7 +148,7 @@ fun CartScreen(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${orderMode.label} Fee")
+                    Text("${orderMode?.label ?: "Order"} Fee")
                     Text("$${String.format("%.2f", deliveryFee)}")
                 }
                 Spacer(modifier = Modifier.height(6.dp))
