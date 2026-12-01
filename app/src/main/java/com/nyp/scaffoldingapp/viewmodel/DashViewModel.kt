@@ -383,32 +383,32 @@ class DashViewModel : ViewModel() {
         return null
     }
 
-    // temporary order placement until checkout screen is linked
-    fun placeOrder(restaurantName: String, total: Double) {
+    private var nextOrderId = 101
+
+    // only call this after the checkout screen confirms the order
+    fun placeOrder(restaurantName: String, total: Double, deliveryFee: Double): Int? {
+        val mode = orderMode ?: return null
+        if (cartItems.isEmpty()) return null
+        val id = nextOrderId++
+        // copy the cart before clearing it or the order history would lose its food
+        val items = cartItems.toList()
+        val subtotal = items.sumOf { it.food.price * it.quantity }
+        orders.add(0, Order(
+            id = id,
+            restaurantName = restaurantName,
+            itemCount = items.sumOf { it.quantity },
+            total = total,
+            // orders go straight into history for this demo
+            mode = mode,
+            items = items,
+            deliveryFee = deliveryFee,
+            discount = (subtotal + deliveryFee - total).coerceAtLeast(0.0)
+        ))
+        cartItems.clear()
+        appliedCoupon = null
         cartChecked = false
 
-        if (cartItems.isNotEmpty()) {
-
-            var itemCount = 0
-
-            for (item in cartItems) {
-                itemCount += item.quantity
-            }
-
-            orders.add(
-                0,
-                Order(
-                    id = 100 + orders.size + 1,
-                    restaurantName = restaurantName,
-                    itemCount = itemCount,
-                    total = total,
-                    status = OrderStatus.PREPARING
-                )
-            )
-
-            cartItems.clear()
-            appliedCoupon = null
-        }
+        return id
     }
 
     fun logout() {

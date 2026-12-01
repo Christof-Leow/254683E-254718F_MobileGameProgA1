@@ -53,21 +53,17 @@ enum class OrderMode(val label: String) {
     PICKUP("Takeaway")
 }
 
-// enum for live order tracking steps
-enum class OrderStatus(val label: String, val progress: Float) {
-    PLACED("Order Placed", 0.25f),
-    PREPARING("Preparing in Kitchen", 0.6f),
-    READY("Ready for Pickup or Delivery", 0.9f),
-    COMPLETED("Completed", 1.0f)
-}
-
 // data class for a placed order
 data class Order(
     val id: Int,
     val restaurantName: String,
     val itemCount: Int,
     val total: Double,
-    val status: OrderStatus
+    val mode: OrderMode = OrderMode.PICKUP,
+    val items: List<CartItem> = emptyList(),
+    val placedAt: Long = System.currentTimeMillis(),
+    val deliveryFee: Double = 0.0,
+    val discount: Double = 0.0
 )
 
 // data class for one faq row
@@ -96,6 +92,6 @@ object SampleData {
     val faqs = listOf(
         FaqItem(1, "How do I place an order?", "Browse the Menu, select an outlet and order method, then add food to your cart."),
         FaqItem(2, "Can I switch between Delivery and Pickup?", "Yes, open outlet selection from Home or Menu and choose Delivery or Takeaway."),
-        FaqItem(3, "How do I track my order?", "Check your active order progress bar inside the Profile tab after paying.")
+        FaqItem(3, "Where can I see my past orders?", "Open Order history in Profile after confirming payment.")
     )
 }

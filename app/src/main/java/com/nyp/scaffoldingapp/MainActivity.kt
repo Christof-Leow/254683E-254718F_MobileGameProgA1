@@ -49,6 +49,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             ScaffoldingTheme {
+                val dashViewModel: DashViewModel = viewModel()
+                var confirmedOrderId by rememberSaveable { mutableStateOf<Int?>(null) }
+                var returnTab by rememberSaveable { mutableStateOf(Tab.HOME) }
 
                 // tracks if user is still on start screen
                 var currentScreen by rememberSaveable {
@@ -116,8 +119,13 @@ class MainActivity : ComponentActivity() {
                     AppScreen.HOME -> {
 
                         AppScaffold(
-
+                            viewModel = dashViewModel,
+                            initialTab = returnTab,
+                            initialOrderId = confirmedOrderId,
+                            onInitialOrderOpened = { confirmedOrderId = null },
                             onLogout = {
+                                returnTab = Tab.HOME
+                                confirmedOrderId = null
                                 currentScreen = AppScreen.START
                             },
 
@@ -133,12 +141,14 @@ class MainActivity : ComponentActivity() {
                                 checkoutDeliveryFee = fee
                                 checkoutTotal = total
 
+                                returnTab = Tab.CART
                                 currentScreen = AppScreen.CHECKOUT
                             }
                         )
                     }
 
                     AppScreen.CHECKOUT -> {
+                        BackHandler { currentScreen = AppScreen.HOME }
 
                         CheckoutScreen(
                             restaurantName = checkoutRestaurant,
@@ -152,14 +162,26 @@ class MainActivity : ComponentActivity() {
                             },
 
                             onPayNow = {
-                                currentScreen = AppScreen.CONFIRMATION
+                                // use the existing payment callback instead of placing the order before payment
+                                val id = dashViewModel.placeOrder(checkoutRestaurant, checkoutTotal, checkoutDeliveryFee)
+                                if (id != null) {
+                                    confirmedOrderId = id
+                                    returnTab = Tab.PROFILE
+                                    currentScreen = AppScreen.CONFIRMATION
+                                } else {
+                                    currentScreen = AppScreen.HOME
+                                }
                             }
                         )
                     }
 
                     AppScreen.CONFIRMATION -> {
-                        // temporary placeholder
-                        Text("Order Confirmed")
+                        BackHandler { confirmedOrderId = null; currentScreen = AppScreen.HOME }
+                        OrderConfirmedScreen(
+                            order = dashViewModel.orders.find { it.id == confirmedOrderId },
+                            onViewDetails = { currentScreen = AppScreen.HOME },
+                            onHome = { confirmedOrderId = null; returnTab = Tab.HOME; currentScreen = AppScreen.HOME }
+                        )
                     }
                 }
             }
@@ -170,10 +192,16 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppScaffold(
     onLogout: () -> Unit = {},
-    onCheckout: (String, String, Double, Double, Double) -> Unit
+    onCheckout: (String, String, Double, Double, Double) -> Unit,
+    viewModel: DashViewModel = viewModel(),
+    initialTab: Tab = Tab.HOME,
+    initialOrderId: Int? = null,
+    onInitialOrderOpened: () -> Unit = {}
 ) {
     // rotation screws this up for some reason so i need this.
-    var selectedTab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
+    var selectedOrderId by rememberSaveable { mutableStateOf(initialOrderId) }
+    LaunchedEffect(initialOrderId) { if (initialOrderId != null) onInitialOrderOpened() }
 
     // keep the search and filters when switching tabs
     var menuSearch by rememberSaveable { mutableStateOf("") }
@@ -198,7 +226,6 @@ fun AppScaffold(
     var pendingOutletId by rememberSaveable { mutableStateOf<Int?>(null) }
     var openMenuAfterOutlet by rememberSaveable { mutableStateOf(false) }
 
-    val viewModel: DashViewModel = viewModel()
     val state by viewModel.state.collectAsState()
     val current = state
     val data = (current as? UiState.Ready)?.data
@@ -247,8 +274,9 @@ fun AppScaffold(
     }
 
     // close the extra screen first before going back to home
-    BackHandler(enabled = showOutlets || selectedFoodId != null || selectedPromotionId != null || (selectedTab == Tab.MENU && showCoupons) || selectedTab != Tab.HOME) {
+    BackHandler(enabled = selectedOrderId != null || showOutlets || selectedFoodId != null || selectedPromotionId != null || (selectedTab == Tab.MENU && showCoupons) || selectedTab != Tab.HOME) {
         when {
+            selectedOrderId != null -> selectedOrderId = null
             showOutlets -> closeOutlets()
             selectedFoodId != null -> selectedFoodId = null
             selectedPromotionId != null -> selectedPromotionId = null
@@ -260,7 +288,7 @@ fun AppScaffold(
     Scaffold(
         bottomBar = {
             // only show the navigation bar on the four main pages
-            if (!showOutlets && selectedFoodId == null && selectedPromotionId == null) {
+            if (selectedOrderId == null && !showOutlets && selectedFoodId == null && selectedPromotionId == null) {
                 NavigationBar {
                     Tab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -277,7 +305,12 @@ fun AppScaffold(
         }
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (showOutlets) {
+            if (selectedOrderId != null) {
+                OrderDetailsScreen(
+                    order = viewModel.orders.find { it.id == selectedOrderId },
+                    onBack = { selectedOrderId = null }
+                )
+            } else if (showOutlets) {
                 val restaurants = if (data != null) {
                     viewModel.getRestaurants(data, pendingMode, selectedFoodId)
                 } else emptyList()
@@ -370,9 +403,7 @@ fun AppScaffold(
                         onSelectOutlet = { openOutlets(it) },
                         promotions = if (data != null) viewModel.getHomePromotions(data) else emptyList(),
                         topFoods = viewModel.getTopRatedFoods(foods),
-                        activeOrder = viewModel.orders.firstOrNull { it.status != OrderStatus.COMPLETED },
                         onSelectFood = { selectedFoodId = it.id },
-                        onTrackOrder = { selectedTab = Tab.PROFILE },
                         onSelectPromotion = { selectedPromotionId = it.id },
                         isLoading = current is UiState.Loading,
                         errorMessage = errorMessage,
@@ -463,6 +494,8 @@ fun AppScaffold(
                         userEmail = "aniq@gmail.com",
                         orders = viewModel.orders,
                         faqs = SampleData.faqs,
+                        onSelectOrder = { selectedOrderId = it.id },
+                        onBrowseMenu = { filterPromotionId = null; showCoupons = false; selectedTab = Tab.MENU },
                         onLogout = {
                             viewModel.logout()
                             onLogout()

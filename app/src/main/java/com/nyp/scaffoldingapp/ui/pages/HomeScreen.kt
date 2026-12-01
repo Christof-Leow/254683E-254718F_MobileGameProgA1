@@ -30,9 +30,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     promotions: List<ApiPromotion> = emptyList(),
     topFoods: List<FoodItem> = emptyList(),
-    activeOrder: Order? = null,
     onSelectFood: (FoodItem) -> Unit = {},
-    onTrackOrder: () -> Unit = {},
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
@@ -62,18 +60,6 @@ fun HomeScreen(
                 }
                 TextButton(onClick = onBrowseMenu, modifier = Modifier.align(Alignment.End)) {
                     Text("Browse full menu")
-                }
-            }
-        }
-        if (activeOrder != null) {
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Your active order", style = MaterialTheme.typography.titleMedium)
-                        Text("Order #${activeOrder.id} · ${activeOrder.restaurantName}")
-                        Text(activeOrder.status.label)
-                        TextButton(onClick = onTrackOrder) { Text("Track order") }
-                    }
                 }
             }
         }
