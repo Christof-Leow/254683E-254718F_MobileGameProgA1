@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import java.net.SocketTimeoutException
+import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 sealed interface UiState {
     object Loading : UiState
@@ -138,6 +140,29 @@ class DashViewModel : ViewModel() {
             ))
         }
         return foods
+    }
+
+    // use ratings since we do not have actual sales data
+    fun getTopRatedFoods(foods: List<FoodItem>): List<FoodItem> {
+        return foods.sortedWith(compareByDescending<FoodItem> { it.rating }.thenBy { it.name }).take(5)
+    }
+
+    // only show promotions that are active today and meant for home
+    fun getHomePromotions(data: DashData, today: LocalDate = LocalDate.now()): List<ApiPromotion> {
+        return data.promotions.filter { promotion ->
+            if (!promotion.isActive || !promotion.showOnHome) {
+                false
+            } else {
+                // parse the dates from the api so expired offers are not shown
+                try {
+                    val start = LocalDate.parse(promotion.startDate)
+                    val end = LocalDate.parse(promotion.endDate)
+                    !today.isBefore(start) && !today.isAfter(end)
+                } catch (e: DateTimeParseException) {
+                    false
+                }
+            }
+        }
     }
 
     // only show outlets that can sell the selected food using the chosen mode

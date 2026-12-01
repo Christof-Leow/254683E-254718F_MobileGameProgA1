@@ -115,6 +115,7 @@ fun AppScaffold(
     var outletSearch by rememberSaveable { mutableStateOf("") }
 
     // keep the scroll position when switching tabs
+    val homeListState = rememberLazyListState()
     val menuListState = rememberLazyListState()
     val outletListState = rememberLazyListState()
 
@@ -261,7 +262,16 @@ fun AppScaffold(
                     Tab.HOME -> HomeScreen(
                         outletLabel = outletLabel,
                         onBrowseMenu = { selectedTab = Tab.MENU },
-                        onSelectOutlet = { openOutlets(it) }
+                        onSelectOutlet = { openOutlets(it) },
+                        promotions = if (data != null) viewModel.getHomePromotions(data) else emptyList(),
+                        topFoods = viewModel.getTopRatedFoods(foods),
+                        activeOrder = viewModel.orders.firstOrNull { it.status != OrderStatus.COMPLETED },
+                        onSelectFood = { selectedFoodId = it.id },
+                        onTrackOrder = { selectedTab = Tab.PROFILE },
+                        isLoading = current is UiState.Loading,
+                        errorMessage = errorMessage,
+                        onRetry = { viewModel.load() },
+                        listState = homeListState
                     )
 
                     Tab.MENU -> MenuScreen(
