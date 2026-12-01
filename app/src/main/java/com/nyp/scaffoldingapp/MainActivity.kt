@@ -53,26 +53,6 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(AppScreen.START)
                 }
 
-                var checkoutRestaurant by rememberSaveable {
-                    mutableStateOf("")
-                }
-
-                var checkoutAddress by rememberSaveable {
-                    mutableStateOf("")
-                }
-
-                var checkoutSubtotal by rememberSaveable {
-                    mutableDoubleStateOf(0.0)
-                }
-
-                var checkoutDeliveryFee by rememberSaveable {
-                    mutableDoubleStateOf(0.0)
-                }
-
-                var checkoutTotal by rememberSaveable {
-                    mutableDoubleStateOf(0.0)
-                }
-
                 when (currentScreen) {
 
                     AppScreen.START -> {
@@ -112,59 +92,11 @@ class MainActivity : ComponentActivity() {
                     }
 
                     AppScreen.HOME -> {
-
                         AppScaffold(
-
                             onLogout = {
                                 currentScreen = AppScreen.START
-                            },
-
-                            onCheckout = {
-                                    restaurant,
-                                    address,
-                                    subtotal,
-                                    fee,
-                                    total ->
-
-                                checkoutRestaurant = restaurant
-                                checkoutAddress = address
-                                checkoutSubtotal = subtotal
-                                checkoutDeliveryFee = fee
-                                checkoutTotal = total
-
-                                currentScreen = AppScreen.CHECKOUT
                             }
                         )
-                    }
-
-                    AppScreen.CHECKOUT -> {
-
-                        CheckoutScreen(
-                            restaurantName = checkoutRestaurant,
-                            address = checkoutAddress,
-                            subtotal = checkoutSubtotal,
-                            deliveryFee = checkoutDeliveryFee,
-                            total = checkoutTotal,
-
-                            onBackClick = {
-                                currentScreen = AppScreen.HOME
-                            },
-
-                            onPayNow = {
-
-                                currentScreen = AppScreen.CONFIRMATION
-                            }
-                        )
-                    }
-
-                    AppScreen.CONFIRMATION -> {
-//                        ConfirmationScreen(
-//                            restaurantName = checkoutRestaurant,
-//                            total = checkoutTotal,
-//                            onDone = {
-//                                currentScreen = AppScreen.HOME
-//                            }
-//                        )
                     }
                 }
             }
@@ -174,14 +106,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppScaffold(
-    onLogout: () -> Unit = {},
-    onCheckout: (
-        String,
-        String,
-        Double,
-        Double,
-        Double
-    ) -> Unit
+    onLogout: () -> Unit = {}
 ) {
     // rotation screws this up for some reason so i need this.
     var selectedTab by rememberSaveable { mutableStateOf(Tab.HOME) }
@@ -369,20 +294,15 @@ fun AppScaffold(
                             selectedTab = Tab.HOME
                         },
 
-                        onProceedToCheckout = {
-                                subtotal,
-                                deliveryFee,
-                                total ->
-
+                        onProceedToCheckout = { total ->
+                            // temporary order placement until partner checkout screen is linked
                             if (selectedRestaurant != null) {
-
-                                onCheckout(
+                                viewModel.placeOrder(
                                     selectedRestaurant.name,
-                                    "2 Ang Mo Kio Ave 8",
-                                    subtotal,
-                                    deliveryFee,
                                     total
                                 )
+
+                                selectedTab = Tab.PROFILE
                             }
                         }
                     )
