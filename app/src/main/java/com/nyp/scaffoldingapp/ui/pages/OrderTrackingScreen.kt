@@ -1,5 +1,7 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import com.nyp.scaffoldingapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -34,7 +36,7 @@ fun OrderSummaryCard(order: Order, onClick: () -> Unit) {
 @Composable
 fun OrderDetailsScreen(order: Order?, onBack: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { TextButton(onClick = onBack) { Text("Back") } }
+        item { TextButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_dash_back), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back") } }
         if (order == null) {
             item { Text("Order not found") }
         } else {
@@ -89,6 +91,7 @@ private fun OrderAmountRow(label: String, amount: Double) {
 @Composable
 fun OrderConfirmedScreen(order: Order?, onViewDetails: () -> Unit, onHome: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (order != null) Icon(painterResource(R.drawable.ic_dash_check), contentDescription = "Order confirmed", modifier = Modifier.size(48.dp))
         Text(if (order == null) "Order unavailable" else "Order confirmed", style = MaterialTheme.typography.headlineMedium)
         if (order != null) {
             Text("Order #${order.id}")

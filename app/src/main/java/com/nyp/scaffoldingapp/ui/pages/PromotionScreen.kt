@@ -1,5 +1,7 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -24,17 +26,22 @@ fun CouponScreen(promotions: List<ApiPromotion>, onSelect: (ApiPromotion) -> Uni
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             TextButton(onClick = onBack) { Text("Back to food") }
-            Text("Coupons", style = MaterialTheme.typography.headlineSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_dash_coupon), contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Coupons", style = MaterialTheme.typography.headlineSmall)
+            }
         }
         if (isLoading) item { CircularProgressIndicator() }
-        else if (error != null) item { Text(error); Button(onClick = onRetry) { Text("Retry") } }
+        else if (error != null) item { Text(error); Button(onClick = onRetry) { Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry") } }
         else if (promotions.isEmpty()) item { Text("No coupons available right now") }
         else items(promotions, key = { it.id }) { promotion ->
             Card(onClick = { onSelect(promotion) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     CouponFoodImages(promotion, foods, restaurants, menuItems, categories)
                     Text(promotion.title, style = MaterialTheme.typography.titleMedium)
                     Text(promotion.description)
+                    HorizontalDivider(Modifier.padding(vertical = 2.dp))
                     Text(promotion.coupon?.code.orEmpty(), color = MaterialTheme.colorScheme.primary)
                     Text("Ends ${promotion.endDate}")
                 }
@@ -48,31 +55,43 @@ fun PromotionDetailScreen(promotion: ApiPromotion?, categories: List<ApiCategory
     restaurants: List<ApiRestaurant>, onBack: () -> Unit, onBrowse: () -> Unit,
     menuItems: List<ApiMenuItem> = emptyList()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { TextButton(onClick = onBack) { Text("Back") } }
+        item { TextButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_dash_back), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back") } }
         if (promotion == null) item { Text("This offer is unavailable") }
         else {
             item {
-                CouponFoodImages(promotion, foods, restaurants, menuItems, categories)
-                Text(promotion.title, style = MaterialTheme.typography.headlineSmall)
-                Text(promotion.description)
-                Text("Valid until ${promotion.endDate}")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CouponFoodImages(promotion, foods, restaurants, menuItems, categories)
+                    Text(promotion.title, style = MaterialTheme.typography.headlineSmall)
+                    Text(promotion.description)
+                    Text("Valid until ${promotion.endDate}", style = MaterialTheme.typography.bodySmall)
+                }
             }
             val coupon = promotion.coupon
             if (coupon != null) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Coupon code: ${coupon.code}", style = MaterialTheme.typography.titleMedium)
+                    HorizontalDivider()
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_dash_coupon), contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Coupon code: ${coupon.code}", style = MaterialTheme.typography.titleMedium)
+                    }
                     Text(if (coupon.discountType == "PERCENTAGE") "${coupon.discountValue}% off eligible food" else "${moneyText(coupon.discountValue)} off eligible food")
-                    Text("Minimum eligible spend: ${moneyText(coupon.minimumSpendCents)}")
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text("Requirements", style = MaterialTheme.typography.titleMedium)
+                    Text("Minimum spend on included food: ${moneyText(coupon.minimumSpendCents)}")
                     coupon.maximumDiscountCents?.let { Text("Maximum discount: ${moneyText(it)}") }
                     coupon.categoryId?.let { id -> Text("Category: ${categories.find { it.id == id }?.name ?: "Unavailable category"}") }
                     coupon.foodId?.let { id -> Text("Food: ${foods.find { it.id == id }?.name ?: "Unavailable food"}") }
                     coupon.restaurantId?.let { id -> Text("Outlet: ${restaurants.find { it.id == id }?.name ?: "Unavailable outlet"}") }
                     Text(when (coupon.orderType) { "PICKUP" -> "Takeaway only"; "DELIVERY" -> "Delivery only"; else -> "Delivery and takeaway" })
-                    Text("Delivery fees are excluded. One coupon per order.")
-                    Text("Use this coupon and add eligible food. The discount applies automatically once the requirements are met. Selecting another coupon replaces this one.")
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text("How to use", style = MaterialTheme.typography.titleMedium)
+                    Text("Choose this coupon and add the food included in the offer to your cart.")
+                    Text("The discount will apply once you meet the requirements.")
+                    Text("Only one coupon per order. Delivery fees are not discounted.", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            item { Button(onClick = onBrowse) { Text(if (coupon == null) "Browse menu" else "Use coupon") } }
+            item { Button(onClick = onBrowse, modifier = Modifier.fillMaxWidth()) { Text(if (coupon == null) "Browse menu" else "Use coupon") } }
         }
     }
 }

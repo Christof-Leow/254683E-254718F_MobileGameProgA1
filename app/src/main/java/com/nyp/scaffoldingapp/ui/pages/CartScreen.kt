@@ -1,5 +1,8 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import com.nyp.scaffoldingapp.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -107,7 +110,10 @@ fun CartScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Icon(painterResource(R.drawable.ic_dash_cart), contentDescription = null, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(12.dp))
                 Text("Your cart is empty", style = MaterialTheme.typography.titleMedium)
+                Text("Find something you like in the menu.", style = MaterialTheme.typography.bodySmall)
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(onClick = onBrowseMenu) {
                     Text("Browse Menu")
@@ -151,22 +157,25 @@ fun CartScreen(
                                     OutlinedButton(enabled = !checking, onClick = {
                                         if (item.quantity == 1) pendingRemoveId = item.food.id
                                         else onUpdateQuantity(item.food.id, -1)
-                                    }) { Text("-") }
+                                    }) { Icon(painterResource(R.drawable.ic_dash_minus), contentDescription = "Decrease quantity", modifier = Modifier.size(24.dp)) }
                                     Text("${item.quantity}", modifier = Modifier.padding(horizontal = 10.dp))
-                                    OutlinedButton(enabled = !checking && item.quantity < 99 && item.food.id !in cartIssues, onClick = { onUpdateQuantity(item.food.id, 1) }) { Text("+") }
+                                    OutlinedButton(enabled = !checking && item.quantity < 99 && item.food.id !in cartIssues, onClick = { onUpdateQuantity(item.food.id, 1) }) { Icon(painterResource(R.drawable.ic_dash_plus), contentDescription = "Increase quantity", modifier = Modifier.size(24.dp)) }
                                 }
                                 TextButton(enabled = !checking, onClick = { pendingRemoveId = item.food.id }) {
-                                    Text("Remove")
+                                    Icon(painterResource(R.drawable.ic_dash_trash), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Remove")
                                 }
                             }
                         }
                     }
                 }
                 item {
-            Column(modifier = Modifier.padding(vertical = 12.dp)) {
+            Column(modifier = Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(enabled = !checking, onClick = { couponInput = appliedCoupon.orEmpty(); couponError = ""; showCoupon = true }) {
-                        Text(if (appliedCoupon == null) "Add coupon" else "Change coupon")
+                        Icon(painterResource(R.drawable.ic_dash_coupon), contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (appliedCoupon == null) "Add coupon" else "Change coupon")
                     }
                     if (appliedCoupon != null) TextButton(enabled = !checking, onClick = onRemoveCoupon) { Text("Remove coupon") }
                 }
@@ -175,13 +184,15 @@ fun CartScreen(
                 if (checking) Text("Checking prices and availability...")
                 else if (checkError != null) Text(checkError, color = MaterialTheme.colorScheme.error)
                 else if (cartProblem != null) Text(cartProblem, color = MaterialTheme.colorScheme.error)
-                else if (cartChecked) Text("Order checked. Review your total before paying.", color = MaterialTheme.colorScheme.primary)
+                else if (cartChecked) Text("Everything is checked. Review your total before paying.", color = MaterialTheme.colorScheme.primary)
                 if (!checking && cartChecked) {
                     TextButton(onClick = onCheckOrder) { Text("Check again") }
                 }
                 if (cartIssues.values.any { it.startsWith("Price changed") }) {
                     TextButton(onClick = onAcceptPrices, enabled = !checking) { Text("Accept updated prices") }
                 }
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
+                Text("Order summary", style = MaterialTheme.typography.titleMedium)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Subtotal")
                     Text("$${String.format("%.2f", subtotal)}")
@@ -196,7 +207,7 @@ fun CartScreen(
                     Text("${orderMode?.label ?: "Order"} Fee")
                     Text(if (checking || checkError != null) "Pending check" else "$${String.format("%.2f", deliveryFee)}")
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                HorizontalDivider(Modifier.padding(vertical = 6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Total", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(if (checking || checkError != null) "Pending check" else "$${String.format("%.2f", total)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -226,8 +237,8 @@ fun CartScreen(
         AlertDialog(
             onDismissRequest = { pendingRemoveId = null },
             title = { Text("Remove ${removing.food.name}?") },
-            text = { Text("This will remove all of this item from your cart.") },
-            confirmButton = { TextButton(onClick = { onRemoveItem(removing.food.id); pendingRemoveId = null }) { Text("Remove") } },
+            text = { Text("This removes every quantity of this food from your cart.") },
+            confirmButton = { TextButton(onClick = { onRemoveItem(removing.food.id); pendingRemoveId = null }) { Icon(painterResource(R.drawable.ic_dash_trash), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Remove") } },
             dismissButton = { TextButton(onClick = { pendingRemoveId = null }) { Text("Cancel") } }
         )
     }

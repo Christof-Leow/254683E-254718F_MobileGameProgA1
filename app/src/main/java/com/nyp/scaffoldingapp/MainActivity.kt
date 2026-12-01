@@ -1,5 +1,6 @@
 package com.nyp.scaffoldingapp
 
+import com.nyp.scaffoldingapp.R
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,10 +30,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
  * and the navigation bar updates itself.
  */
 enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    HOME("Home", R.drawable.ic_home),
-    MENU("Menu", R.drawable.ic_list),
-    CART("Cart", R.drawable.ic_star),
-    PROFILE("Profile", R.drawable.ic_email)
+    HOME("Home", R.drawable.ic_dash_home),
+    MENU("Menu", R.drawable.ic_dash_menu),
+    CART("Cart", R.drawable.ic_dash_cart),
+    PROFILE("Profile", R.drawable.ic_dash_profile)
 }
 
 enum class AppScreen {
@@ -400,8 +401,8 @@ fun AppScaffold(
                 } else {
                     Column(Modifier.padding(16.dp)) {
                         Text(errorMessage ?: "This food is no longer available")
-                        if (errorMessage != null) Button(onClick = { viewModel.load() }) { Text("Retry") }
-                        TextButton(onClick = { selectedFoodId = null }) { Text("Back") }
+                        if (errorMessage != null) Button(onClick = { viewModel.load() }) { Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry") }
+                        TextButton(onClick = { selectedFoodId = null }) { Icon(painterResource(R.drawable.ic_dash_back), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back") }
                     }
                 }
             } else {
@@ -627,7 +628,7 @@ fun LoadingError(
         Spacer(Modifier.height(12.dp))
 
         Button(onClick = onRetry) {
-            Text("Retry")
+            Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry")
         }
     }
 }

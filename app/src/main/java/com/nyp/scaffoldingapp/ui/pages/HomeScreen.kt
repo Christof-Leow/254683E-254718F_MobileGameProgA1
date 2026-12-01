@@ -1,5 +1,6 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -48,14 +49,20 @@ fun HomeScreen(
                 Text("Dash & Dine", style = MaterialTheme.typography.headlineMedium)
                 Text("What are you craving today?")
                 OutlinedButton(onClick = { onSelectOutlet(null) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(painterResource(R.drawable.ic_dash_location), contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
                     Text(outletLabel)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onSelectOutlet(OrderMode.DELIVERY) }, modifier = Modifier.weight(1f)) {
-                        Text("Delivery")
+                        Icon(painterResource(R.drawable.ic_dash_delivery), contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Delivery")
                     }
                     Button(onClick = { onSelectOutlet(OrderMode.PICKUP) }, modifier = Modifier.weight(1f)) {
-                        Text("Takeaway")
+                        Icon(painterResource(R.drawable.ic_dash_pickup), contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Takeaway")
                     }
                 }
                 TextButton(onClick = onBrowseMenu, modifier = Modifier.align(Alignment.End)) {
@@ -71,7 +78,7 @@ fun HomeScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(errorMessage)
-                    OutlinedButton(onClick = onRetry) { Text("Retry") }
+                    OutlinedButton(onClick = onRetry) { Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry") }
                 }
             }
         } else if (promotions.isEmpty()) {

@@ -1,5 +1,9 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.Alignment
+import com.nyp.scaffoldingapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.*
@@ -36,34 +40,52 @@ fun ProfileScreen(
         item { Text("Profile", style = MaterialTheme.typography.headlineMedium) }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(userName, style = MaterialTheme.typography.titleLarge)
-                    Text(userEmail)
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_dash_profile), contentDescription = null, modifier = Modifier.size(36.dp))
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(userName, style = MaterialTheme.typography.titleLarge)
+                        Text(userEmail)
+                    }
                 }
             }
         }
-        item { Text("Order history", style = MaterialTheme.typography.titleLarge) }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.ic_dash_history), contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Order history", style = MaterialTheme.typography.titleLarge)
+            }
+        }
         if (orders.isEmpty()) item {
-            Text("No orders yet")
-            TextButton(onClick = onBrowseMenu) { Text("Browse menu") }
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("No orders yet", style = MaterialTheme.typography.titleMedium)
+                    Text("Your completed orders will appear here.")
+                    TextButton(onClick = onBrowseMenu) { Text("Browse menu") }
+                }
+            }
         }
         items(orders, key = { it.id }) { order -> OrderSummaryCard(order, { onSelectOrder(order) }) }
         item { Text("FAQs", style = MaterialTheme.typography.titleLarge) }
         items(faqs, key = { "faq${it.id}" }) { faq ->
             Card(onClick = { expandedFaqId = if (expandedFaqId == faq.id) null else faq.id }, modifier = Modifier.fillMaxWidth().animateContentSize()) {
                 Column(Modifier.padding(14.dp)) {
-                    Text(faq.question, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(faq.question, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Icon(painterResource(R.drawable.ic_dash_chevron_down), contentDescription = if (expandedFaqId == faq.id) "Collapse" else "Expand", modifier = Modifier.size(24.dp).rotate(if (expandedFaqId == faq.id) 180f else 0f))
+                    }
                     AnimatedVisibility(expandedFaqId == faq.id) { Text(faq.answer, Modifier.padding(top = 8.dp)) }
                 }
             }
         }
-        item { OutlinedButton(onClick = { showLogout = true }, modifier = Modifier.fillMaxWidth()) { Text("Logout") } }
+        item { OutlinedButton(onClick = { showLogout = true }, modifier = Modifier.fillMaxWidth()) { Icon(painterResource(R.drawable.ic_dash_logout), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Logout") } }
     }
     if (showLogout) AlertDialog(
         onDismissRequest = { showLogout = false },
         title = { Text("Logout?") },
         text = { Text("Your local cart and order history will be cleared.") },
-        confirmButton = { TextButton(onClick = { showLogout = false; onLogout() }) { Text("Logout") } },
+        confirmButton = { TextButton(onClick = { showLogout = false; onLogout() }) { Icon(painterResource(R.drawable.ic_dash_logout), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Logout") } },
         dismissButton = { TextButton(onClick = { showLogout = false }) { Text("Cancel") } }
     )
 }

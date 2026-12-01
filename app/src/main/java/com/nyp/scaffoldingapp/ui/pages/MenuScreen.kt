@@ -1,5 +1,10 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import com.nyp.scaffoldingapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
@@ -114,7 +119,7 @@ fun MenuScreen(
                 fontWeight = FontWeight.Bold
             )
             Box {
-                TextButton(onClick = { showSort = true }) { Text("Sort: ${activeSort.label}") }
+                TextButton(onClick = { showSort = true }) { Icon(painterResource(R.drawable.ic_dash_sort), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Sort: ${activeSort.label}") }
                 DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                     MenuSort.entries.filter { it != MenuSort.NEAREST || canSortByDistance }.forEach { option ->
                         DropdownMenuItem(text = { Text(option.label) }, onClick = {
@@ -126,7 +131,9 @@ fun MenuScreen(
             }
         }
 
-        TextButton(onClick = onBrowseCoupons) { Text("Browse coupons") }
+        TextButton(onClick = onBrowseCoupons) { Icon(painterResource(R.drawable.ic_dash_coupon), contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Browse coupons") }
         if (offerLabel != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(offerLabel); Text("Showing food included in this offer", style = MaterialTheme.typography.bodySmall) }
@@ -139,6 +146,7 @@ fun MenuScreen(
             value = search,
             onValueChange = onSearchChange,
             placeholder = { Text("What food do you want?") },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_dash_search), contentDescription = null, modifier = Modifier.size(18.dp)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -205,7 +213,7 @@ fun MenuScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(onClick = onRetry) {
-                    Text("Retry")
+                    Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry")
                 }
             }
         } else if (filtered.isEmpty()) {
@@ -214,7 +222,7 @@ fun MenuScreen(
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text("no dishes match ur filter.", style = MaterialTheme.typography.bodyLarge)
+                Text("No food matches your search.", style = MaterialTheme.typography.bodyLarge)
                 TextButton(onClick = {
                     onSearchChange("")
                     onFilterChange("All")
@@ -268,9 +276,11 @@ fun FoodDetailView(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            OutlinedButton(onClick = onBack) { Text("Back") }
+            OutlinedButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_dash_back), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back") }
             TextButton(onClick = onToggleFavourite) {
-                Text(if (isFavourite) "★ Saved" else "☆ Save")
+                Icon(painterResource(if (isFavourite) R.drawable.ic_dash_favourite_filled else R.drawable.ic_dash_favourite), contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(if (isFavourite) "Saved" else "Save")
             }
         }
 
@@ -303,13 +313,13 @@ fun FoodDetailView(
                 )
                 // only choose quantity once the actual price is known
                 if (!food.isStartingPrice && food.isAvailable) Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { if (quantity > 1) quantity-- }) { Text("-") }
+                    OutlinedButton(onClick = { if (quantity > 1) quantity-- }) { Icon(painterResource(R.drawable.ic_dash_minus), contentDescription = "Decrease quantity", modifier = Modifier.size(24.dp)) }
                     Text(
                         text = "$quantity",
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = 12.dp)
                     )
-                    OutlinedButton(onClick = { quantity++ }) { Text("+") }
+                    OutlinedButton(onClick = { quantity++ }) { Icon(painterResource(R.drawable.ic_dash_plus), contentDescription = "Increase quantity", modifier = Modifier.size(24.dp)) }
                 }
             }
 
@@ -326,17 +336,21 @@ fun FoodDetailView(
                 modifier = Modifier.padding(top = 6.dp)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("Food information", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
             Text(food.category, style = MaterialTheme.typography.titleMedium)
             Text(if (food.isHalal) "Halal" else "Not marked halal")
             Text(if (food.isSpicy) "Spicy" else "Not spicy")
-            Text("Allergens", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("Allergens", style = MaterialTheme.typography.titleMedium)
             Text(if (food.allergens.isEmpty()) "No allergens listed" else food.allergens.joinToString(", "))
-            Text("Ordering", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 12.dp))
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("Order from", style = MaterialTheme.typography.titleMedium)
             Text(outletLabel)
             if (!food.isAvailable) Text("Sold out at this outlet", color = MaterialTheme.colorScheme.error)
-            else if (food.isStartingPrice) Text("Available at ${food.availableOutletCount} outlet(s). Select an outlet for the actual price.")
-            TextButton(onClick = onChooseOutlet) { Text("Choose another outlet") }
+            else if (food.isStartingPrice) Text("Available at ${food.availableOutletCount} outlet(s). Choose an outlet to see the price.")
+            TextButton(onClick = onChooseOutlet) { Text("Choose outlet") }
         }
         Spacer(modifier = Modifier.height(8.dp))
 

@@ -1,5 +1,10 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,7 +94,7 @@ fun OutletSelectionScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            OutlinedButton(onClick = onBack) { Text("Back") }
+            OutlinedButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_dash_back), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Back") }
             if (onBrowseAll != null) {
                 OutlinedButton(onClick = onBrowseAll) { Text("Browse All Outlets") }
             }
@@ -115,6 +120,8 @@ fun OutletSelectionScreen(
                         enabled = !isLoading && errorMessage == null,
                         modifier = Modifier.weight(1f)
                     ) {
+                        Icon(painterResource(if (mode == OrderMode.DELIVERY) R.drawable.ic_dash_delivery else R.drawable.ic_dash_pickup), contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
                         Text(mode.label)
                     }
                 } else {
@@ -123,6 +130,8 @@ fun OutletSelectionScreen(
                         enabled = !isLoading && errorMessage == null,
                         modifier = Modifier.weight(1f)
                     ) {
+                        Icon(painterResource(if (mode == OrderMode.DELIVERY) R.drawable.ic_dash_delivery else R.drawable.ic_dash_pickup), contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
                         Text(mode.label)
                     }
                 }
@@ -134,7 +143,7 @@ fun OutletSelectionScreen(
         if (orderMode == null) Text("Choose delivery or takeaway first")
         OutletLocation(coordinates, onLocationChanged)
         Box {
-            OutlinedButton(onClick = { showSort = true }) { Text("Sort: ${actualSort.label}") }
+            OutlinedButton(onClick = { showSort = true }) { Icon(painterResource(R.drawable.ic_dash_sort), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Sort: ${actualSort.label}") }
             DropdownMenu(expanded = showSort, onDismissRequest = { showSort = false }) {
                 options.forEach { option ->
                     DropdownMenuItem(text = { Text(option.label) }, onClick = {
@@ -150,6 +159,7 @@ fun OutletSelectionScreen(
             value = query,
             onValueChange = onQueryChange,
             placeholder = { Text("Search location e.g. Ang Mo Kio") },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_dash_search), contentDescription = null, modifier = Modifier.size(18.dp)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
@@ -190,7 +200,7 @@ fun OutletSelectionScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Button(onClick = onRetry) {
-                    Text("Retry")
+                    Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry")
                 }
             }
 
@@ -224,7 +234,7 @@ fun OutletSelectionScreen(
                             // show the outlet image
                             OnlineImage(
                                 imageUrl = outlet.imageUrl,
-                                fallbackRes = R.drawable.ic_launcher_foreground,
+                                fallbackRes = R.drawable.ic_dash_store_placeholder,
                                 contentDescription = outlet.name,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -234,7 +244,7 @@ fun OutletSelectionScreen(
 
                             Spacer(modifier = Modifier.height(10.dp))
 
-                            Text(
+                            if (outlet.promoTag.isNotBlank()) Text(
                                 text = outlet.promoTag,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
@@ -251,33 +261,33 @@ fun OutletSelectionScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Text(
-                                text = "Opening hours: ${outlet.hours}",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)
-                            )
+                            Row(Modifier.padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(painterResource(R.drawable.ic_dash_clock), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (outlet.hours.substringBefore(" - ") == outlet.hours.substringAfter(" - ") && " - " in outlet.hours) "Open 24 hours" else "Opening hours: ${outlet.hours}", style = MaterialTheme.typography.bodySmall)
+                            }
 
+                            HorizontalDivider(Modifier.padding(vertical = 8.dp))
                             Text(if (outlet.isOpen) "Open" else "Closed", fontWeight = FontWeight.Bold)
-                            Text(outlet.distanceKm?.let { "Estimated distance: ${String.format("%.1f", it)} km" } ?: "Distance unavailable")
+                            Text(outlet.distanceKm?.let { "Estimated distance: ${String.format("%.1f", it)} km" } ?: "Use your location to see the distance")
                             if (orderMode == OrderMode.DELIVERY) {
                                 Text("Delivery fee: $${String.format("%.2f", outlet.deliveryFee)}")
                                 val distance = outlet.distanceKm
                                 Text(when {
-                                    distance == null -> "Delivery range not verified"
-                                    distance > outlet.deliveryRadiusKm -> "Current location may be outside delivery range"
-                                    else -> "Current location is within estimated delivery range"
+                                    distance == null -> "Delivery range not checked yet"
+                                    distance > outlet.deliveryRadiusKm -> "You may be too far from this outlet for delivery"
+                                    else -> "You appear to be within delivery range"
                                 }, style = MaterialTheme.typography.bodySmall)
                             }
                             outlet.foodPrice?.let { Text("Food price: $${String.format("%.2f", it)}") }
-                            outlet.compatibleSubtotal?.let { Text("Compatible cart subtotal: $${String.format("%.2f", it)}") }
+                            outlet.compatibleSubtotal?.let { Text("Cart subtotal at this outlet: $${String.format("%.2f", it)}") }
                             if (outlet.removedCount > 0) Text("${outlet.removedCount} food types unavailable from your cart")
                             val price = outlet.foodPrice ?: outlet.compatibleSubtotal
                             if (price != null && orderMode != null) Text("Estimated total: $${String.format("%.2f", price + outlet.deliveryFee)}")
+                            HorizontalDivider(Modifier.padding(vertical = 10.dp))
                             Button(
                                 onClick = { onSelectRestaurant(outlet) },
                                 enabled = orderMode != null && outlet.isOpen,
                                 modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (!outlet.isOpen) "Closed" else if (isSelected) "Use Selected Outlet" else "Select for Order") }
+                            ) { Text(if (!outlet.isOpen) "Closed" else if (isSelected) "Use this outlet" else "Select outlet") }
                         }
                     }
                 }

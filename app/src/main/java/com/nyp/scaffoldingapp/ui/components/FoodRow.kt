@@ -1,5 +1,8 @@
 package com.nyp.scaffoldingapp.ui.components
 
+import androidx.compose.material3.Icon
+import com.nyp.scaffoldingapp.R
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -75,12 +78,12 @@ fun FoodRow(
                 )
             }
 
-            // button to toggle favourite star
+            // use a filled heart when the food is saved
             TextButton(onClick = onToggleFavourite) {
-                Text(
-                    text = if (isFavourite) "★" else "☆",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary
+                Icon(
+                    painterResource(if (isFavourite) R.drawable.ic_dash_favourite_filled else R.drawable.ic_dash_favourite),
+                    contentDescription = if (isFavourite) "Remove from favourites" else "Add to favourites",
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
         }

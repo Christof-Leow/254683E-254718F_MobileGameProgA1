@@ -1,5 +1,7 @@
 package com.nyp.scaffoldingapp.ui.components
 
+import com.nyp.scaffoldingapp.R
+import androidx.compose.ui.res.painterResource
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -142,7 +144,7 @@ fun OutletLocation(coordinates: UserCoordinates?, onLocationChanged: (UserCoordi
                         permissions.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                     }
                 }
-            }) { Text(if (loading) "Finding location" else "Use my location") }
+            }) { Icon(painterResource(R.drawable.ic_dash_navigation), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (loading) "Finding location" else "Use my location") }
             if (coordinates != null) TextButton(onClick = { request?.cancel(); request = null; loading = false; currentCallback(null); message = "Location cleared" }) { Text("Clear") }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
