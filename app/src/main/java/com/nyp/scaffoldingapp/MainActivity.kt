@@ -323,8 +323,11 @@ fun AppScaffold(
                 PromotionDetailScreen(
                     promotion = selectedPromotion,
                     categories = data?.categories.orEmpty(), foods = data?.foods.orEmpty(), restaurants = data?.restaurants.orEmpty(),
+                    menuItems = data?.menuItems.orEmpty(),
                     onBack = { selectedPromotionId = null },
                     onBrowse = {
+                        // keep the coupon selected even before the user adds food
+                        selectedPromotion?.coupon?.let { viewModel.appliedCoupon = it.code }
                         filterPromotionId = if (selectedPromotion?.coupon != null) selectedPromotionId else null
                         selectedPromotionId = null
                         selectedTab = Tab.MENU
@@ -379,7 +382,9 @@ fun AppScaffold(
 
                     Tab.MENU -> if (showCoupons) {
                         CouponScreen(promotions.filter { it.coupon != null }, { selectedPromotionId = it.id }, { showCoupons = false },
-                            current is UiState.Loading, errorMessage, { viewModel.load() })
+                            current is UiState.Loading, errorMessage, { viewModel.load() },
+                            foods = data?.foods.orEmpty(), restaurants = data?.restaurants.orEmpty(),
+                            menuItems = data?.menuItems.orEmpty(), categories = data?.categories.orEmpty())
                     } else MenuScreen(
                         foods = menuFoods,
                         onBrowseCoupons = { showCoupons = true },
