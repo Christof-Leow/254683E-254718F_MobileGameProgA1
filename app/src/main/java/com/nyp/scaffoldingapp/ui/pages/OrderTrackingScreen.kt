@@ -42,6 +42,13 @@ fun OrderDetailsScreen(order: Order?, onBack: () -> Unit) {
                 Text("Order #${order.id}", style = MaterialTheme.typography.headlineMedium)
                 Text(order.restaurantName)
                 Text("${order.mode.label} | ${orderDate(order)}")
+                if (order.address.isNotBlank()) {
+                    Text(if (order.mode == OrderMode.DELIVERY) "Delivery address" else "Pickup location")
+                    Text(order.address)
+                }
+                if (order.paymentMethod.isNotBlank()) {
+                    Text("Payment: ${if (order.paymentMethod == "CARD") "Credit Card" else "Cash"} (demo)")
+                }
             }
             item {
                 Card(Modifier.fillMaxWidth()) {

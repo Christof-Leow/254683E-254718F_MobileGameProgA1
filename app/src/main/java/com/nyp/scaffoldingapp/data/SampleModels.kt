@@ -63,7 +63,9 @@ data class Order(
     val items: List<CartItem> = emptyList(),
     val placedAt: Long = System.currentTimeMillis(),
     val deliveryFee: Double = 0.0,
-    val discount: Double = 0.0
+    val discount: Double = 0.0,
+    val paymentMethod: String = "",
+    val address: String = ""
 )
 
 // data class for one faq row

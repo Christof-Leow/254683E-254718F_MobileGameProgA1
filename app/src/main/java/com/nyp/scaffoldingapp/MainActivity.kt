@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
                 val dashViewModel: DashViewModel = viewModel()
                 var confirmedOrderId by rememberSaveable { mutableStateOf<Int?>(null) }
                 var returnTab by rememberSaveable { mutableStateOf(Tab.HOME) }
+                // only keep the entered email for the current demo session
+                var loginEmail by rememberSaveable { mutableStateOf("") }
 
                 // tracks if user is still on start screen
                 var currentScreen by rememberSaveable {
@@ -90,7 +92,8 @@ class MainActivity : ComponentActivity() {
 
                     AppScreen.LOGIN -> {
                         LoginScreenContent(
-                            onLogin = {
+                            onLogin = { email ->
+                                loginEmail = email
                                 currentScreen = AppScreen.HOME
                             },
                             onRegisterClick = {
@@ -121,9 +124,11 @@ class MainActivity : ComponentActivity() {
                         AppScaffold(
                             viewModel = dashViewModel,
                             initialTab = returnTab,
+                            userEmail = loginEmail,
                             initialOrderId = confirmedOrderId,
                             onInitialOrderOpened = { confirmedOrderId = null },
                             onLogout = {
+                                loginEmail = ""
                                 returnTab = Tab.HOME
                                 confirmedOrderId = null
                                 currentScreen = AppScreen.START
@@ -156,14 +161,17 @@ class MainActivity : ComponentActivity() {
                             subtotal = checkoutSubtotal,
                             deliveryFee = checkoutDeliveryFee,
                             total = checkoutTotal,
+                            orderMode = dashViewModel.orderMode ?: OrderMode.PICKUP,
+                            // checkout now shows the original subtotal and discount separately
+                            discount = (checkoutSubtotal + checkoutDeliveryFee - checkoutTotal).coerceAtLeast(0.0),
 
                             onBackClick = {
                                 currentScreen = AppScreen.HOME
                             },
 
-                            onPayNow = {
+                            onPayNow = { paymentMethod, address ->
                                 // use the existing payment callback instead of placing the order before payment
-                                val id = dashViewModel.placeOrder(checkoutRestaurant, checkoutTotal, checkoutDeliveryFee)
+                                val id = dashViewModel.placeOrder(checkoutRestaurant, checkoutTotal, checkoutDeliveryFee, paymentMethod.name, address)
                                 if (id != null) {
                                     confirmedOrderId = id
                                     returnTab = Tab.PROFILE
@@ -196,7 +204,8 @@ fun AppScaffold(
     viewModel: DashViewModel = viewModel(),
     initialTab: Tab = Tab.HOME,
     initialOrderId: Int? = null,
-    onInitialOrderOpened: () -> Unit = {}
+    onInitialOrderOpened: () -> Unit = {},
+    userEmail: String = ""
 ) {
     // rotation screws this up for some reason so i need this.
     var selectedTab by rememberSaveable { mutableStateOf(initialTab) }
@@ -475,13 +484,13 @@ fun AppScaffold(
                         onUpdateQuantity = { foodId, delta -> viewModel.updateQuantity(foodId, delta) },
                         onRemoveItem = { viewModel.removeItem(it) },
                         onBrowseMenu = { filterPromotionId = null; showCoupons = false; selectedTab = Tab.MENU },
-                        onProceedToCheckout = { _, deliveryFee, total ->
+                        onProceedToCheckout = { subtotal, deliveryFee, total ->
                             if (selectedRestaurant != null && viewModel.cartChecked && viewModel.cartProblem((viewModel.state.value as? UiState.Ready)?.data) == null) {
                                 onCheckout(
                                     selectedRestaurant.name,
-                                    "2 Ang Mo Kio Ave 8",
-                                    // checkout only takes subtotal and fee so pass the discounted food total
-                                    (total - deliveryFee).coerceAtLeast(0.0),
+                                    // use the selected outlet address for takeaway
+                                    selectedRestaurant.address,
+                                    subtotal,
                                     deliveryFee,
                                     total
                                 )
@@ -490,8 +499,9 @@ fun AppScaffold(
                     )
 
                     Tab.PROFILE -> ProfileScreen(
-                        userName = "Aniq", // placeholder, i dont even know if we are having account system
-                        userEmail = "aniq@gmail.com",
+                        // use the part before the at sign as a display name for now
+                        userName = userEmail.substringBefore("@").ifBlank { "Guest" },
+                        userEmail = userEmail,
                         orders = viewModel.orders,
                         faqs = SampleData.faqs,
                         onSelectOrder = { selectedOrderId = it.id },

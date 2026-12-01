@@ -1,5 +1,7 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,13 +17,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
@@ -30,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
+import com.nyp.scaffoldingapp.data.OrderMode
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 
 enum class PaymentMethod {
@@ -45,16 +49,27 @@ fun CheckoutScreen(
     deliveryFee: Double,
     total: Double,
     onBackClick: () -> Unit,
-    onPayNow: () -> Unit,
-    modifier: Modifier = Modifier
+    // return the selected payment method and address to the order history
+    onPayNow: (PaymentMethod, String) -> Unit,
+    modifier: Modifier = Modifier,
+    orderMode: OrderMode = OrderMode.DELIVERY,
+    discount: Double = 0.0
 ) {
-    var paymentMethod by remember {
+    var paymentMethod by rememberSaveable {
         mutableStateOf(PaymentMethod.CASH)
     }
+
+    // delivery needs an address but takeaway uses the outlet address
+    var deliveryAddress by rememberSaveable { mutableStateOf("") }
+    val needsAddress = orderMode == OrderMode.DELIVERY
+    val addressError = needsAddress && deliveryAddress.isNotBlank() && deliveryAddress.trim().length < 5
+    val validAddress = !needsAddress || deliveryAddress.trim().length >= 5
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            // the extra address field might push the pay button off smaller screens
+            .verticalScroll(rememberScrollState())
             .padding(20.dp)
     ) {
 
@@ -80,11 +95,24 @@ fun CheckoutScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
-            text = "Location",
+            text = if (needsAddress) "Delivery address" else "Pickup location",
             fontWeight = FontWeight.Bold
         )
 
-        Text(address)
+        if (needsAddress) {
+            OutlinedTextField(
+                value = deliveryAddress,
+                onValueChange = { deliveryAddress = it },
+                label = { Text("Enter delivery address") },
+                modifier = Modifier.fillMaxWidth(),
+                isError = addressError,
+                supportingText = {
+                    Text(if (addressError) "Enter at least 5 characters" else "Demo only use a sample address")
+                }
+            )
+        } else {
+            Text(address)
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -120,13 +148,25 @@ fun CheckoutScreen(
             )
         }
 
+        // show the discount separately instead of reducing the subtotal itself
+        if (discount > 0.0) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Discount")
+                Text("-$${String.format("%.2f", discount)}")
+            }
+        }
+
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Delivery Fee")
+            Text(if (needsAddress) "Delivery Fee" else "Takeaway Fee")
 
             Text(
                 "$${String.format("%.2f", deliveryFee)}"
@@ -178,7 +218,7 @@ fun CheckoutScreen(
             )
 
             Text(
-                text = "Cash on Delivery"
+                text = if (needsAddress) "Cash on Delivery" else "Cash at Pickup"
             )
         }
 
@@ -198,10 +238,14 @@ fun CheckoutScreen(
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(24.dp))
+        // payment is only simulated so do not collect real card details
+        Text("Demo payment only", style = MaterialTheme.typography.bodySmall)
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
-            onClick = onPayNow,
+            onClick = { onPayNow(paymentMethod, if (needsAddress) deliveryAddress.trim() else address) },
+            enabled = validAddress,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(56.dp),
@@ -231,7 +275,7 @@ fun CheckoutScreenPreview() {
             deliveryFee = 2.50,
             total = 8.00,
             onBackClick = {},
-            onPayNow = {}
+            onPayNow = { _, _ -> }
         )
     }
 }

@@ -51,7 +51,8 @@ class LoginScreen : ComponentActivity() {
 
 @Composable
 fun LoginScreenContent(
-    onLogin: () -> Unit,
+    // pass the entered email to profile since we do not have actual accounts yet
+    onLogin: (String) -> Unit,
     onRegisterClick: () -> Unit,
     onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -107,7 +108,7 @@ fun LoginScreenContent(
         Spacer(modifier = Modifier.height(12.dp))
 
         Text(
-            text = "Welcome back",
+            text = "Demo login only",
             style = MaterialTheme.typography.bodyMedium,
             color = Color.Gray
         )
@@ -179,7 +180,7 @@ fun LoginScreenContent(
         Spacer(modifier = Modifier.weight(1f))
 
         Button(
-            onClick = onLogin,
+            onClick = { onLogin(email.trim()) },
             enabled = isFormValid,
             modifier = Modifier
                 .fillMaxWidth()

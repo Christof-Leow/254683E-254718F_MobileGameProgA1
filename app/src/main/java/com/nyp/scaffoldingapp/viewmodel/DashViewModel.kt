@@ -386,7 +386,7 @@ class DashViewModel : ViewModel() {
     private var nextOrderId = 101
 
     // only call this after the checkout screen confirms the order
-    fun placeOrder(restaurantName: String, total: Double, deliveryFee: Double): Int? {
+    fun placeOrder(restaurantName: String, total: Double, deliveryFee: Double, paymentMethod: String, address: String): Int? {
         val mode = orderMode ?: return null
         if (cartItems.isEmpty()) return null
         val id = nextOrderId++
@@ -402,7 +402,10 @@ class DashViewModel : ViewModel() {
             mode = mode,
             items = items,
             deliveryFee = deliveryFee,
-            discount = (subtotal + deliveryFee - total).coerceAtLeast(0.0)
+            discount = (subtotal + deliveryFee - total).coerceAtLeast(0.0),
+            // save the checkout choices with the order so they do not change later
+            paymentMethod = paymentMethod,
+            address = address
         ))
         cartItems.clear()
         appliedCoupon = null
