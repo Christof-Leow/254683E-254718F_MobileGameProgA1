@@ -21,6 +21,7 @@ import com.nyp.scaffoldingapp.ui.pages.*
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
 import com.nyp.scaffoldingapp.viewmodel.*
 import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.launch
 
 /**
  * The four bottom tabs. An enum keeps the list in one place — add a tab here
@@ -119,6 +120,8 @@ fun AppScaffold(
     // keep the scroll position when switching tabs
     val homeListState = rememberLazyListState()
     val menuListState = rememberLazyListState()
+    // scroll to the top when the user changes the category or sort
+    val menuScrollScope = rememberCoroutineScope()
     val outletListState = rememberLazyListState()
 
     // keep the food id here so outlet selection can return to the same food
@@ -294,9 +297,19 @@ fun AppScaffold(
                         listState = menuListState,
                         categories = data?.categories?.filter { it.isActive }?.sortedBy { it.sortOrder }?.map { it.name } ?: emptyList(),
                         selectedCategory = menuCategory,
-                        onCategoryChange = { menuCategory = it },
+                        onCategoryChange = { category ->
+                            if (menuCategory != category) {
+                                menuCategory = category
+                                menuScrollScope.launch { menuListState.scrollToItem(0) }
+                            }
+                        },
                         sort = menuSort,
-                        onSortChange = { menuSort = it }
+                        onSortChange = { sort ->
+                            if (menuSort != sort) {
+                                menuSort = sort
+                                menuScrollScope.launch { menuListState.scrollToItem(0) }
+                            }
+                        }
                     )
 
                     Tab.CART -> CartScreen(
