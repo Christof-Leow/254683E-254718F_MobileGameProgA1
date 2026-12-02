@@ -610,28 +610,7 @@ fun LoadingSkeleton() {
     }
 }
 
-// show error message and retry button
-@Composable
-fun LoadingError(
-    message: String,
-    onRetry: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(message)
 
-        Spacer(Modifier.height(12.dp))
-
-        Button(onClick = onRetry) {
-            Icon(painterResource(R.drawable.ic_dash_refresh), contentDescription = null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Retry")
-        }
-    }
-}
 
 @Preview(showBackground = true)
 @Composable
@@ -641,13 +620,3 @@ fun LoadingSkeletonPreview() {
     }
 }
 
-@Preview(showBackground = true)
-@Composable
-fun LoadingErrorPreview() {
-    ScaffoldingTheme {
-        LoadingError(
-            message = "Could not load data. Try again.",
-            onRetry = {}
-        )
-    }
-}
