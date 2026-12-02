@@ -42,6 +42,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import android.util.Patterns
+import androidx.activity.compose.BackHandler
 
 
 class RegisterScreen : ComponentActivity() {
@@ -85,6 +86,10 @@ fun RegisterScreenContent(
                 !emailError &&
                 !passwordError &&
                 !confirmPasswordError
+
+    BackHandler {
+        onBackClick()
+    }
 
     Column(
         modifier = modifier

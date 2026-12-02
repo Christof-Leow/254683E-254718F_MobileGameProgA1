@@ -1,5 +1,6 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.dp
 
 import com.nyp.scaffoldingapp.data.OrderMode
 import com.nyp.scaffoldingapp.ui.theme.ScaffoldingTheme
+import androidx.activity.compose.BackHandler
 
 enum class PaymentMethod {
     CASH,
@@ -65,6 +67,10 @@ fun CheckoutScreen(
     val needsAddress = orderMode == OrderMode.DELIVERY
     val addressError = needsAddress && deliveryAddress.isNotBlank() && deliveryAddress.trim().length < 5
     val validAddress = !needsAddress || deliveryAddress.trim().length >= 5
+
+    BackHandler {
+        onBackClick()
+    }
 
     Column(
         modifier = modifier
