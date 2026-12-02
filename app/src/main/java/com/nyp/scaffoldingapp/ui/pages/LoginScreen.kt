@@ -186,7 +186,7 @@ fun LoginScreenContent(
             )
         }
 
-        Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.height(140.dp))
 
         Button(
             onClick = { onLogin(email.trim()) },
