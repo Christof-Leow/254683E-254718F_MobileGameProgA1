@@ -37,7 +37,7 @@ data class ApiRestaurant(
     val isActive: Boolean
 )
 
-data class ApiMenuItem(
+data class ApiMenuItem( // how much does it cost at the outlet and is it avaliable
     val id: Int,
     val restaurantId: Int,
     val foodId: Int,

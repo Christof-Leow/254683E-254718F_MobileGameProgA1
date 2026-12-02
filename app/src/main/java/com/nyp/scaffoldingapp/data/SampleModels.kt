@@ -3,7 +3,7 @@ package com.nyp.scaffoldingapp.data
 import androidx.annotation.DrawableRes
 import com.nyp.scaffoldingapp.R
 
-// data class for one dish on the menu
+// data class for one dish on the menu (combines relevant info so the ui can display it)
 data class FoodItem(
     val id: Int,
     val name: String,
@@ -75,11 +75,12 @@ data class FaqItem(
     val answer: String
 )
 
-// temporary sample data until mockapi is hooked up
+// temporary sample data until mockapi is hooked up (no longer used)
 object SampleData {
     val foods = listOf(
         // swap ic launcher foreground with your food drawables once added
-        FoodItem(1, "Nasi Lemak", "Malay", 4.00, 4.7, 12, true, "Coconut rice with crispy ikan bilis, egg, peanuts, and sambal chilli.", R.drawable.food_nasi_lemak),        FoodItem(2, "Wonton", "Chinese", 5.60, 4.5, 10, false, "Crispy fried dumplings served with sweet chilli dipping sauce.", R.drawable.ic_launcher_foreground),
+        FoodItem(1, "Nasi Lemak", "Malay", 4.00, 4.7, 12, true, "Coconut rice with crispy ikan bilis, egg, peanuts, and sambal chilli.", R.drawable.food_nasi_lemak),
+        FoodItem(2, "Wonton", "Chinese", 5.60, 4.5, 10, false, "Crispy fried dumplings served with sweet chilli dipping sauce.", R.drawable.ic_launcher_foreground),
         FoodItem(3, "Laksa", "Local", 7.50, 4.8, 15, true, "Rich spicy coconut curry noodle soup topped with prawns and egg.", R.drawable.ic_launcher_foreground),
         FoodItem(4, "Chicken Rice", "Chinese", 5.00, 4.9, 10, true, "Poached chicken over fragrant garlic ginger rice with chilli sauce.", R.drawable.ic_launcher_foreground),
         FoodItem(5, "Bak Kut Teh", "Chinese", 6.20, 4.6, 18, false, "Traditional peppery herbal soup simmered until tender.", R.drawable.ic_launcher_foreground)

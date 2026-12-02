@@ -11,8 +11,7 @@ import java.net.URL
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 
-object DashApi {
-
+object DashApi { // singleton
     private const val BASE_URL = "https://asj80a.mockapi.dog/v1"
     private const val TIMEOUT_MS = 10000
 
