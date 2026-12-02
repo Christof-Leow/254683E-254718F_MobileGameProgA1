@@ -86,7 +86,7 @@ fun StartScreenContent(
             )
 
             // pushes button down to the bottom
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(140.dp))
 
             Button(
                 onClick = onGetStarted,
