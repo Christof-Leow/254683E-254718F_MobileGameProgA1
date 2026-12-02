@@ -179,8 +179,13 @@ fun CheckoutScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Discount")
-                Text("-$${String.format("%.2f", discount)}")
+                Text(
+                    text = "Discount",
+                    color = MaterialTheme.colorScheme.onBackground
+                    )
+                Text(text = "-$${String.format("%.2f", discount)}",
+                    color = MaterialTheme.colorScheme.onBackground
+                )
             }
         }
 
