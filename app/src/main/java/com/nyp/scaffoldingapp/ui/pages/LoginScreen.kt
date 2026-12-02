@@ -59,18 +59,25 @@ fun LoginScreenContent(
     onBackClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    // rememberSaveable so it doesnt remove everything when app is rotated
+    // rememberSaveable stores form data inside the saved state registry.
+    // Unlike remember(), values survive configuration changes such as
+    // screen rotation so users do not lose partially entered information.
     var email by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
 
+    // Uses Android's built-in email validation pattern to verify
+    // that the entered text follows a valid email format.
     val emailError =
         email.isNotBlank() &&
                 !Patterns.EMAIL_ADDRESS.matcher(email).matches()
 
+    // The password must contain at least 8 characters before login is permitted
     val passwordError =
         password.isNotBlank() &&
                 password.length < 8
 
+    // Combines all validation checks into a single flag
+    // used to enable or disable the Login button
     val isFormValid =
         email.isNotBlank() &&
                 password.isNotBlank() &&
@@ -84,6 +91,7 @@ fun LoginScreenContent(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // Use the application's color scheme instead of a hardcoded color for light/dark mode
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 24.dp)
     ) {
@@ -131,6 +139,10 @@ fun LoginScreenContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+
+        // Material text input for email entry.
+        // Uses KeyboardType.Email to improve mobile keyboard usability and
+        // uses isError to visually indicate validation failures.
         OutlinedTextField(
             value = email,
             onValueChange = { email = it },
@@ -146,6 +158,8 @@ fun LoginScreenContent(
             shape = RoundedCornerShape(12.dp)
         )
 
+        // Display validation feedback only when invalid input is detected.
+        // Helps the user correct errors without submitting the form first.
         if (emailError) {
             Text(
                 text = "Please enter a valid email address",
@@ -165,6 +179,9 @@ fun LoginScreenContent(
 
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Material text input for password entry.
+        // PasswordVisualTransformation masks entered characters while
+        // isError displays validation feedback when requirements are not met.
         OutlinedTextField(
             value = password,
             onValueChange = { password = it },
@@ -178,6 +195,8 @@ fun LoginScreenContent(
             shape = RoundedCornerShape(12.dp)
         )
 
+        // Display validation feedback only when invalid input is detected.
+        // Helps the user correct errors without submitting the form first.
         if (passwordError) {
             Text(
                 text = "Password must be at least 8 characters",
@@ -191,6 +210,7 @@ fun LoginScreenContent(
 
         Button(
             onClick = { onLogin(email.trim()) },
+            // Login button remains disabled until all fields pass validation.
             enabled = isFormValid,
             modifier = Modifier
                 .fillMaxWidth()
@@ -222,6 +242,7 @@ fun LoginScreenContent(
                 text = "Register",
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
+                // Simple navigation to the registration screen.
                 modifier = Modifier.clickable {
                     onRegisterClick()
                 }

@@ -58,16 +58,27 @@ fun CheckoutScreen(
     orderMode: OrderMode = OrderMode.DELIVERY,
     discount: Double = 0.0
 ) {
+    // rememberSaveable preserves the selected payment option across
+    // configuration changes such as screen rotation.
     var paymentMethod by rememberSaveable {
         mutableStateOf(PaymentMethod.CASH)
     }
 
-    // delivery needs an address but takeaway uses the outlet address
+    // Delivery orders require a user-entered address while takeaway
+    // orders reuse the outlet address supplied by the caller.
     var deliveryAddress by rememberSaveable { mutableStateOf("") }
+    // Validation rules depend on the selected fulfilment method.
+    // Delivery requires an address while takeaway does not.
     val needsAddress = orderMode == OrderMode.DELIVERY
+    // Performs simple client-side validation to ensure an address
+    // of reasonable length is entered before payment can proceed.
     val addressError = needsAddress && deliveryAddress.isNotBlank() && deliveryAddress.trim().length < 5
+    // Combines address requirements into a single flag which controls
+    // whether the Pay Now button can be enabled.
     val validAddress = !needsAddress || deliveryAddress.trim().length >= 5
 
+    // Intercepts the Android system back button and routes it through
+    // the same callback as the on-screen Back button for consistency.
     BackHandler {
         onBackClick()
     }
@@ -75,8 +86,11 @@ fun CheckoutScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            // Uses theme colours rather than fixed colours so the screen
+            // automatically adapts to light and dark mode.
             .background(MaterialTheme.colorScheme.background)
-            // the extra address field might push the pay button off smaller screens
+            // Uses a scroll state so content remains accessible on smaller
+            // screens where the keyboard or address field may reduce space.
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
 
@@ -114,7 +128,11 @@ fun CheckoutScreen(
             color = MaterialTheme.colorScheme.onBackground
         )
 
+        // Conditional rendering displays an editable address field for
+        // delivery orders and a fixed outlet address for takeaway orders.
         if (needsAddress) {
+            // Material text input used for delivery addresses.
+            // Validation feedback is linked through isError and supportingText.
             OutlinedTextField(
                 value = deliveryAddress,
                 onValueChange = { deliveryAddress = it },
@@ -148,6 +166,8 @@ fun CheckoutScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        // Order totals are calculated elsewhere and displayed here so
+        // users can review charges before confirming payment.
         Text(
             text = "Order Summary",
             style = MaterialTheme.typography.titleMedium,
@@ -172,7 +192,8 @@ fun CheckoutScreen(
             )
         }
 
-        // show the discount separately instead of reducing the subtotal itself
+        // The discount is shown as a separate line item to make
+        // savings visible instead of silently modifying the subtotal.
         if (discount > 0.0) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
@@ -233,6 +254,8 @@ fun CheckoutScreen(
 
         Spacer(modifier = Modifier.height(32.dp))
 
+        // Allows users to choose between simulated payment methods.
+        // The selected option is stored in paymentMethod state.
         Text(
             text = "Payment Method",
             style = MaterialTheme.typography.titleMedium,
@@ -246,6 +269,8 @@ fun CheckoutScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
 
+            // Radio buttons provide mutually exclusive selection,
+            // ensuring only one payment method can be active at a time.
             RadioButton(
                 selected = paymentMethod == PaymentMethod.CASH,
                 onClick = {
@@ -277,14 +302,19 @@ fun CheckoutScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        // payment is only simulated so do not collect real card details
+        // Payments are simulated for demonstration purposes.
+        // No real payment information is collected or processed.
         Text(
             text = "Demo payment only", style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onBackground
         )
         Spacer(modifier = Modifier.height(8.dp))
 
+        // Submits the checkout details and passes the selected payment
+        // method and fulfilment address back to the navigation flow.
         Button(
+            // Uses the entered delivery address when delivery is selected,
+            // otherwise reuses the outlet address for takeaway orders.
             onClick = { onPayNow(paymentMethod, if (needsAddress) deliveryAddress.trim() else address) },
             enabled = validAddress,
             modifier = Modifier

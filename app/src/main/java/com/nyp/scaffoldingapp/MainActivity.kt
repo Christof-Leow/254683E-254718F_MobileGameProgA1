@@ -36,6 +36,9 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
     PROFILE("Profile", R.drawable.ic_dash_profile)
 }
 
+// Simple navigation state machine.
+// Each enum value represents a top-level screen in the application.
+// Navigation occurs by changing the currentScreen state.
 enum class AppScreen {
     START,
     LOGIN,
@@ -56,11 +59,14 @@ class MainActivity : ComponentActivity() {
                 // only keep the entered email for the current demo session
                 var loginEmail by rememberSaveable { mutableStateOf("") }
 
-                // tracks if user is still on start screen
+                // Stores the current state of the application's navigation state machine.
+                // Compose automatically recomposes and swaps screens when this value changes.
                 var currentScreen by rememberSaveable {
                     mutableStateOf(AppScreen.START)
                 }
 
+                // Checkout information is temporarily stored before navigating
+                // away from the Home screen so it can be reused by the checkout flow.
                 var checkoutRestaurant by rememberSaveable {
                     mutableStateOf("")
                 }
@@ -81,8 +87,14 @@ class MainActivity : ComponentActivity() {
                     mutableDoubleStateOf(0.0)
                 }
 
+                // State machine dispatcher.
+                // The active screen is selected based on the current navigation state.
+                // Each branch represents a possible application state and defines
+                // the transitions to neighbouring states.
                 when (currentScreen) {
 
+                    // Initial application state.
+                    // User is directed to the login flow after selecting Get Started.
                     AppScreen.START -> {
                         StartScreenContent(
                             onGetStarted = {
@@ -91,12 +103,18 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Authentication state.
+                    // Successful login transitions to HOME while registration
+                    // requests transition to REGISTER.
                     AppScreen.LOGIN -> {
                         LoginScreenContent(
+                            // Store the entered email for the current session and
+                            // transition into the main application.
                             onLogin = { email ->
                                 loginEmail = email
                                 currentScreen = AppScreen.HOME
                             },
+                            // Transition to the registration state.
                             onRegisterClick = {
                                 currentScreen = AppScreen.REGISTER
                             },
@@ -106,6 +124,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Account registration state.
+                    // Users may return to LOGIN after registration or by selecting the login link.
                     AppScreen.REGISTER -> {
                         RegisterScreenContent(
                             onRegistered = {
@@ -120,6 +140,9 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Primary application state.
+                    // Hosts the AppScaffold navigation system and allows users
+                    // to initiate the checkout flow.
                     AppScreen.HOME -> {
 
                         AppScaffold(
@@ -128,6 +151,8 @@ class MainActivity : ComponentActivity() {
                             userEmail = loginEmail,
                             initialOrderId = confirmedOrderId,
                             onInitialOrderOpened = { confirmedOrderId = null },
+                            // Clears temporary session data and returns the application
+                            // to its initial START state.
                             onLogout = {
                                 loginEmail = ""
                                 returnTab = Tab.HOME
@@ -135,6 +160,9 @@ class MainActivity : ComponentActivity() {
                                 currentScreen = AppScreen.START
                             },
 
+                            // Capture checkout information before changing states.
+                            // This preserves the order summary while moving from HOME
+                            // to CHECKOUT.
                             onCheckout = { restaurant,
                                            address,
                                            subtotal,
@@ -153,7 +181,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Checkout state.
+                    // Allows users to review their order before payment and
+                    // either return to HOME or continue to CONFIRMATION.
                     AppScreen.CHECKOUT -> {
+                        // Override the Android back button to follow the same
+                        // navigation path as the checkout Back button.
                         BackHandler { currentScreen = AppScreen.HOME }
 
                         CheckoutScreen(
@@ -171,8 +204,13 @@ class MainActivity : ComponentActivity() {
                             },
 
                             onPayNow = { paymentMethod, address ->
-                                // use the existing payment callback instead of placing the order before payment
+                                // Create the order only after payment confirmation.
+                                // The returned order ID is used by the confirmation screen
+                                // and later to open the correct order in Profile.
                                 val id = dashViewModel.placeOrder(checkoutRestaurant, checkoutTotal, checkoutDeliveryFee, paymentMethod.name, address)
+                                // Payment complete.
+                                // Store the created order ID and transition to the
+                                // confirmation state.
                                 if (id != null) {
                                     confirmedOrderId = id
                                     returnTab = Tab.PROFILE
@@ -184,7 +222,12 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
+                    // Final checkout state.
+                    // Displays a successful order confirmation and provides
+                    // routes back into the application.
                     AppScreen.CONFIRMATION -> {
+                        // Leaving confirmation clears the temporary order reference
+                        // and returns the user to the main application.
                         BackHandler { confirmedOrderId = null; currentScreen = AppScreen.HOME }
                         OrderConfirmedScreen(
                             order = dashViewModel.orders.find { it.id == confirmedOrderId },
