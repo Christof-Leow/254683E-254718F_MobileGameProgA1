@@ -1,5 +1,6 @@
 package com.nyp.scaffoldingapp.ui.pages
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -68,15 +69,20 @@ fun CheckoutScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
             // the extra address field might push the pay button off smaller screens
             .verticalScroll(rememberScrollState())
             .padding(20.dp)
+
     ) {
 
         TextButton(
             onClick = onBackClick
         ) {
-            Text("← Back")
+            Text(
+                text = "← Back",
+                color = MaterialTheme.colorScheme.primary
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -84,19 +90,22 @@ fun CheckoutScreen(
         Text(
             text = "Checkout",
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Text(
             text = "Confirm & Pay",
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(24.dp))
 
         Text(
             text = if (needsAddress) "Delivery address" else "Pickup location",
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         if (needsAddress) {
@@ -118,10 +127,14 @@ fun CheckoutScreen(
 
         Text(
             text = "Restaurant",
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
-        Text(restaurantName)
+        Text(
+            text = restaurantName,
+            color = MaterialTheme.colorScheme.onBackground
+        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -132,7 +145,8 @@ fun CheckoutScreen(
         Text(
             text = "Order Summary",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -141,10 +155,14 @@ fun CheckoutScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Subtotal")
+            Text(
+                text = "Subtotal",
+                color = MaterialTheme.colorScheme.onBackground
+            )
 
             Text(
-                "$${String.format("%.2f", subtotal)}"
+                text = "$${String.format("%.2f", subtotal)}",
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -166,10 +184,14 @@ fun CheckoutScreen(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(if (needsAddress) "Delivery Fee" else "Takeaway Fee")
+            Text(
+                text = if (needsAddress) "Delivery Fee" else "Takeaway Fee",
+                color = MaterialTheme.colorScheme.onBackground
+                )
 
             Text(
-                "$${String.format("%.2f", deliveryFee)}"
+                text = "$${String.format("%.2f", deliveryFee)}",
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -192,7 +214,8 @@ fun CheckoutScreen(
             Text(
                 text = "$${String.format("%.2f", total)}",
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -201,7 +224,8 @@ fun CheckoutScreen(
         Text(
             text = "Payment Method",
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -218,7 +242,8 @@ fun CheckoutScreen(
             )
 
             Text(
-                text = if (needsAddress) "Cash on Delivery" else "Cash at Pickup"
+                text = if (needsAddress) "Cash on Delivery" else "Cash at Pickup",
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
@@ -234,13 +259,17 @@ fun CheckoutScreen(
             )
 
             Text(
-                text = "Credit Card"
+                text = "Credit Card",
+                color = MaterialTheme.colorScheme.onBackground
             )
         }
 
         Spacer(modifier = Modifier.height(24.dp))
         // payment is only simulated so do not collect real card details
-        Text("Demo payment only", style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = "Demo payment only", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onBackground
+        )
         Spacer(modifier = Modifier.height(8.dp))
 
         Button(

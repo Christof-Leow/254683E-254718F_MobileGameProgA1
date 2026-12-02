@@ -20,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +78,7 @@ fun LoginScreenContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF2F5FA))
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 24.dp)
     ) {
 
@@ -92,7 +93,7 @@ fun LoginScreenContent(
             ) {
                 Text(
                     text = "Back",
-                    color = Color(0xFFFF7B7B)
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -102,6 +103,7 @@ fun LoginScreenContent(
         Text(
             text = "Login to your account",
             style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
             fontWeight = FontWeight.Bold
         )
 
@@ -110,14 +112,15 @@ fun LoginScreenContent(
         Text(
             text = "Demo login only",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.Gray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(56.dp))
 
         Text(
             text = "Email Address",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -150,7 +153,8 @@ fun LoginScreenContent(
 
         Text(
             text = "Password",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -187,7 +191,7 @@ fun LoginScreenContent(
                 .height(56.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF7B7B)
+                containerColor = MaterialTheme.colorScheme.primary
             )
         ) {
             Text(
@@ -204,12 +208,13 @@ fun LoginScreenContent(
         ) {
 
             Text(
-                text = "No account? "
+                text = "No account? ",
+                color = MaterialTheme.colorScheme.onBackground,
             )
 
             Text(
                 text = "Register",
-                color = Color(0xFFFF7B7B),
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable {
                     onRegisterClick()

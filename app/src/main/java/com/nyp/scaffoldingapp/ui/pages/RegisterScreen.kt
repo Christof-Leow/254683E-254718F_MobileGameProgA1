@@ -89,7 +89,7 @@ fun RegisterScreenContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFF2F5FA))
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 24.dp)
     ) {
 
@@ -104,7 +104,7 @@ fun RegisterScreenContent(
             ) {
                 Text(
                     text = "Back",
-                    color = Color(0xFFFF7B7B)
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -114,7 +114,8 @@ fun RegisterScreenContent(
         Text(
             text = "Create an account",
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -122,14 +123,15 @@ fun RegisterScreenContent(
         Text(
             text = "Welcome friend, enter your details to get started.",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color.Gray
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Spacer(modifier = Modifier.height(56.dp))
 
         Text(
             text = "Email Address",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -162,7 +164,8 @@ fun RegisterScreenContent(
 
         Text(
             text = "Password",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -193,7 +196,8 @@ fun RegisterScreenContent(
 
         Text(
             text = "Confirm Password",
-            style = MaterialTheme.typography.bodyMedium
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -230,12 +234,13 @@ fun RegisterScreenContent(
                 .height(56.dp),
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFF7B7B)
+                containerColor = MaterialTheme.colorScheme.primary
             )
         ) {
             Text(
                 text = "Sign Up",
                 fontWeight = FontWeight.Bold
+
             )
         }
 
@@ -247,12 +252,13 @@ fun RegisterScreenContent(
         ) {
 
             Text(
-                text = "Already have an account? "
+                text = "Already have an account? ",
+                color = MaterialTheme.colorScheme.onBackground
             )
 
             Text(
                 text = "Login",
-                color = Color(0xFFFF7B7B),
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.clickable {
                     onLoginClick()
