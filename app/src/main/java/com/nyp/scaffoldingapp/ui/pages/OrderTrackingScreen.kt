@@ -90,16 +90,23 @@ private fun OrderAmountRow(label: String, amount: Double) {
 
 @Composable
 fun OrderConfirmedScreen(order: Order?, onViewDetails: () -> Unit, onHome: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        if (order != null) Icon(painterResource(R.drawable.ic_dash_check), contentDescription = "Order confirmed", modifier = Modifier.size(48.dp))
-        Text(if (order == null) "Order unavailable" else "Order confirmed", style = MaterialTheme.typography.headlineMedium)
-        if (order != null) {
-            Text("Order #${order.id}")
-            Text(money(order.total))
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = onViewDetails, modifier = Modifier.fillMaxWidth()) { Text("View order details") }
+    // use the theme background and text color since this screen is outside the scaffold
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
+    ) {
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (order != null) Icon(painterResource(R.drawable.ic_dash_check), contentDescription = "Order confirmed", modifier = Modifier.size(48.dp))
+            Text(if (order == null) "Order unavailable" else "Order confirmed", style = MaterialTheme.typography.headlineMedium)
+            if (order != null) {
+                Text("Order #${order.id}")
+                Text(money(order.total))
+                Spacer(Modifier.height(20.dp))
+                Button(onClick = onViewDetails, modifier = Modifier.fillMaxWidth()) { Text("View order details") }
+            }
+            OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("Back to home") }
         }
-        OutlinedButton(onClick = onHome, modifier = Modifier.fillMaxWidth()) { Text("Back to home") }
     }
 }
 
