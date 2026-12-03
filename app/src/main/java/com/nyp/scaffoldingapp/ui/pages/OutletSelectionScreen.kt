@@ -75,6 +75,7 @@ fun OutletSelectionScreen(
     var showSort by remember { mutableStateOf(false) }
     val options = OutletSort.entries.filter {
         when (it) {
+            // i think just determine which sorting options should be avaliable
             OutletSort.NEAREST, OutletSort.FURTHEST -> coordinates != null
             OutletSort.PRICE, OutletSort.TOTAL -> restaurants.any { r -> r.foodPrice != null || r.compatibleSubtotal != null } && orderMode != null
             else -> true

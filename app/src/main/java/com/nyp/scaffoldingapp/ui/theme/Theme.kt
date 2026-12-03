@@ -35,7 +35,7 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun ScaffoldingTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = isSystemInDarkTheme(), // DETERMINES IF USING DARK MODE OR NOT
     // Dynamic color is available on Android 12+
     // turn this off so our app colors show properly
     dynamicColor: Boolean = false,

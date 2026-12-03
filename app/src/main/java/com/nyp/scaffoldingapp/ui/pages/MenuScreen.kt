@@ -83,7 +83,9 @@ fun MenuScreen(
     onClearOffer: () -> Unit = {}
 ) {
     var showSort by rememberSaveable { mutableStateOf(false) }
-
+    
+    // does the little searching and filtering thing here
+    // it MUST pass 3 checks = search, filter and category
     val filters = listOf("All", "Halal", "Under $5", "Favourites")
     val filtered = foods.filter { item ->
         val matchesSearch = item.name.contains(search.trim(), ignoreCase = true) ||
@@ -99,7 +101,7 @@ fun MenuScreen(
 
     // keep sold out food at the bottom regardless of the chosen sort
     val activeSort = if (sort == MenuSort.NEAREST && !canSortByDistance) MenuSort.RATING else sort
-    val sorted = sortMenuFoods(filtered, activeSort)
+    val sorted = sortMenuFoods(filtered, activeSort) // from menu sort
 
     Column(
         modifier = modifier

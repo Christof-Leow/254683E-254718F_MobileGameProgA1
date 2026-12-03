@@ -81,7 +81,7 @@ fun CartScreen(
     var couponInput by rememberSaveable { mutableStateOf("") }
     var couponError by rememberSaveable { mutableStateOf("") }
     var pendingRemoveId by rememberSaveable { mutableStateOf<Int?>(null) }
-    val total = (subtotal - discount + deliveryFee).coerceAtLeast(0.0)
+    val total = (subtotal - discount + deliveryFee).coerceAtLeast(0.0) // coerceAtLeast = make sure it dont go negative
 
     Column(
         modifier = modifier
@@ -152,7 +152,7 @@ fun CartScreen(
                                     color = MaterialTheme.colorScheme.primary
                                 )
                                 Text("Item total: $${String.format("%.2f", item.food.price * item.quantity)}")
-                                cartIssues[item.food.id]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                cartIssues[item.food.id]?.let { Text(it, color = MaterialTheme.colorScheme.error) } // ?.let = execute block if value isnt null
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedButton(enabled = !checking, onClick = {
                                         if (item.quantity == 1) pendingRemoveId = item.food.id

@@ -75,7 +75,7 @@ fun ProfileScreen(
                         Text(faq.question, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Icon(painterResource(R.drawable.ic_dash_chevron_down), contentDescription = if (expandedFaqId == faq.id) "Collapse" else "Expand", modifier = Modifier.size(24.dp).rotate(if (expandedFaqId == faq.id) 180f else 0f))
                     }
-                    AnimatedVisibility(expandedFaqId == faq.id) { Text(faq.answer, Modifier.padding(top = 8.dp)) }
+                    AnimatedVisibility(expandedFaqId == faq.id) { Text(faq.answer, Modifier.padding(top = 8.dp)) } // animation
                 }
             }
         }

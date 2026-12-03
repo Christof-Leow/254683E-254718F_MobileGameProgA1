@@ -3,7 +3,9 @@ package com.nyp.scaffoldingapp.data
 import androidx.annotation.DrawableRes
 import com.nyp.scaffoldingapp.R
 
-// data class for one dish on the menu (combines relevant info so the ui can display it)
+// some parts of this file are not "sample" anymore
+
+// combine apifood, api category and api menu item from apimodels.kt (the relevant info for ui)
 data class FoodItem(
     val id: Int,
     val name: String,
@@ -13,56 +15,59 @@ data class FoodItem(
     val prepMins: Int,
     val isHalal: Boolean,
     val description: String,
-    @DrawableRes val imageRes: Int,
+    @DrawableRes val imageRes: Int, // @drawableres = integer is supposed to reference a drawable resource (just to check mistakes) (imageres is falback)
     val imageUrl: String = "",
-    val isStartingPrice: Boolean = false,
-    val isAvailable: Boolean = true,
+    val isStartingPrice: Boolean = false, // for when it doesnt know the price yet (no outlet selected, so goes lowest price)
+    val isAvailable: Boolean = true, // default value (constructor)
     val availableOutletCount: Int = 1,
     val isSpicy: Boolean = false,
-    val allergens: List<String> = emptyList(),
+    val allergens: List<String> = emptyList(), // create empty list (read only) by default (NO NULL!!!!!)
     val nearestOutletKm: Double? = null
 )
 
-// data class for one restaurant outlet
+// data class for one restaurant outlet (ui)
 data class Restaurant(
     val id: Int,
     val name: String,
     val address: String,
-    val distanceKm: Double?,
-    val hours: String,
+    val distanceKm: Double?, // actually calculate it this time (also null if no location because 0.0km is false info)
+    val hours: String, // from opening time and closingtime
     val promoTag: String,
     val imageUrl: String = "",
     val isOpen: Boolean = true,
-    val deliveryFee: Double = 0.0,
+    val deliveryFee: Double = 0.0, // cents to dollars
     val deliveryRadiusKm: Double = 0.0,
     val foodPrice: Double? = null,
-    val compatibleSubtotal: Double? = null,
-    val removedCount: Int = 0
+
+    // if change outlet and have similar valid food
+    val compatibleSubtotal: Double? = null, // new price for updated outlet
+    val removedCount: Int = 0 // count of food that is removed when changing new outlet
 
 )
 
-// data class for one item inside the cart
+// data class for one item inside the cart (class may be replaced cause we use .copy for quantity)
 data class CartItem(
     val food: FoodItem,
-    val quantity: Int
+    val quantity: Int // related to user cart (not food) (compose will detect the change)
 )
 
-// enum for pickup or delivery choice
+// enum for pickup or delivery choice (if i use string, may have accidental mistakes)
 enum class OrderMode(val label: String) {
     DELIVERY("Delivery"),
     PICKUP("Takeaway")
 }
 
-// data class for a placed order
+// about completed order so that user can view it in their order history
+// structured like this (order > items > cartitem > fooditem) (has-a relationship)
 data class Order(
     val id: Int,
-    val restaurantName: String,
+    val restaurantName: String, // outlet that received the order
     val itemCount: Int,
-    val total: Double,
+    val total: Double, // amount paid
     val mode: OrderMode = OrderMode.PICKUP,
     val items: List<CartItem> = emptyList(),
-    val placedAt: Long = System.currentTimeMillis(),
-    val deliveryFee: Double = 0.0,
+    val placedAt: Long = System.currentTimeMillis(), // return current system time in miliseconds (1 jan 1970 utc) (long because number too big)
+    val deliveryFee: Double = 0.0, // plus 0 for takeaway
     val discount: Double = 0.0,
     val paymentMethod: String = "",
     val address: String = ""
@@ -75,9 +80,9 @@ data class FaqItem(
     val answer: String
 )
 
-// temporary sample data until mockapi is hooked up (no longer used)
-object SampleData {
-    val foods = listOf(
+// no longer used but previews still use for testing
+object SampleData { // singleton
+    val foods = listOf( // listof = read only list
         // swap ic launcher foreground with your food drawables once added
         FoodItem(1, "Nasi Lemak", "Malay", 4.00, 4.7, 12, true, "Coconut rice with crispy ikan bilis, egg, peanuts, and sambal chilli.", R.drawable.food_nasi_lemak),
         FoodItem(2, "Wonton", "Chinese", 5.60, 4.5, 10, false, "Crispy fried dumplings served with sweet chilli dipping sauce.", R.drawable.ic_launcher_foreground),

@@ -114,7 +114,6 @@ fun HomeScreen(
             }
         }
         item {
-            // the actual game and rewards will be added in assignment 2
             Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Dash for Discounts", style = MaterialTheme.typography.titleLarge)

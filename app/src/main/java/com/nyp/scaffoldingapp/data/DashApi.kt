@@ -1,6 +1,6 @@
 package com.nyp.scaffoldingapp.data
 
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Dispatchers // i think kotlin coroutines work on different threads compared to unity
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -8,49 +8,53 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 // for images
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap // store image pixel data
+import android.graphics.BitmapFactory // convert image data into bitmap
 
 object DashApi { // singleton
     private const val BASE_URL = "https://asj80a.mockapi.dog/v1"
     private const val TIMEOUT_MS = 10000
 
     // stores images that have already been downloaded
-    private val imageCache = mutableMapOf<String, Bitmap>()
+    // string = image name (nasi_lemak.jpg)
+    // bitmap = image data
+    private val imageCache = mutableMapOf<String, Bitmap>() // basically dictionary (mutable mean content can change)
 
-    // check if the image has already been downloaded
+    // retrieve an already downloaded image
     fun getCachedImage(imageUrl: String): Bitmap? {
         return imageCache[imageUrl]
     }
 
-    // get json data from the server
-    private suspend fun getJson(path: String): JSONArray =
-        withContext(Dispatchers.IO) {
+    // send an HTTP request and receive JSON
+    // run code inside this block using background worker threads suitable for network operation
+    // wait for result then continue in the previous coroutine context
+    private suspend fun getJson(path: String): JSONArray = // path: string = endpoint name // jsonarray = return type
+        withContext(Dispatchers.IO) { // move away from main thread
 
             val url = URL("$BASE_URL/$path")
             val connection = url.openConnection() as HttpURLConnection
 
             try {
                 connection.requestMethod = "GET"
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
+                connection.connectTimeout = TIMEOUT_MS // cannot connect
+                connection.readTimeout = TIMEOUT_MS // waited too long for incoming data
 
-                if (connection.responseCode != 200) {
+                if (connection.responseCode != 200) { // 200 = success (catch inside dashviewmodel)
                     throw Exception("HTTP ${connection.responseCode}")
                 }
 
-                val response = connection.inputStream
+                val response = connection.inputStream // read incoming data as text and then close the reader (end is json)
                     .bufferedReader().use { it.readText() }
 
-                JSONArray(response)
+                JSONArray(response) // convert string into jsonarray
 
             } finally {
                 connection.disconnect()
             }
         }
 
-    // get all food categories
-    suspend fun fetchCategories(): List<ApiCategory> {
+    // download and parse categories
+    suspend fun fetchCategories(): List<ApiCategory> { // suspend so it suspend execution and resume later
         val json = getJson("categories")
         val categories = mutableListOf<ApiCategory>()
 
@@ -70,7 +74,7 @@ object DashApi { // singleton
         return categories
     }
 
-    // get all food data
+    // download and parse foods
     suspend fun fetchFoods(): List<ApiFood> {
         val json = getJson("foods")
         val foods = mutableListOf<ApiFood>()
@@ -78,7 +82,7 @@ object DashApi { // singleton
         for (i in 0 until json.length()) {
             val item = json.getJSONObject(i)
 
-            val allergens = mutableListOf<String>()
+            val allergens = mutableListOf<String>() //loop allergens cause have multiple
             val allergenJson = item.getJSONArray("allergens")
 
             for (j in 0 until allergenJson.length()) {
@@ -104,7 +108,7 @@ object DashApi { // singleton
         return foods
     }
 
-    // get all restaurant outlets
+    // download and parse outlets
     suspend fun fetchRestaurants(): List<ApiRestaurant> {
         val json = getJson("restaurants")
         val restaurants = mutableListOf<ApiRestaurant>()
@@ -135,7 +139,7 @@ object DashApi { // singleton
         return restaurants
     }
 
-    // get food prices and availability for each outlet
+    // download and parse prices and availability
     suspend fun fetchMenuItems(): List<ApiMenuItem> {
         val json = getJson("menuItems")
         val menuItems = mutableListOf<ApiMenuItem>()
@@ -149,7 +153,7 @@ object DashApi { // singleton
                     restaurantId = item.getInt("restaurantId"),
                     foodId = item.getInt("foodId"),
                     pickupPriceCents = item.getInt("pickupPriceCents"),
-                    deliveryPriceCents = getNullableInt(
+                    deliveryPriceCents = getNullableInt( // for some reason i get exception if its null so i need this
                         item, "deliveryPriceCents"
                     ),
                     prepMins = item.getInt("prepMins"),
@@ -161,7 +165,7 @@ object DashApi { // singleton
         return menuItems
     }
 
-    // get all promotions and coupons
+    // download and parse promotions
     suspend fun fetchPromotions(): List<ApiPromotion> {
         val json = getJson("promotions")
         val promotions = mutableListOf<ApiPromotion>()
@@ -169,6 +173,7 @@ object DashApi { // singleton
         for (i in 0 until json.length()) {
             val item = json.getJSONObject(i)
 
+            // promotion may not have coupon
             val coupon = if (item.isNull("coupon")) {
                 null
             } else {
@@ -193,7 +198,7 @@ object DashApi { // singleton
         return promotions
     }
 
-    // get coupon data from the promotion
+    // convert nested json into an ApiCoupon
     private fun parseCoupon(item: JSONObject): ApiCoupon {
         return ApiCoupon(
             code = item.getString("code"),
@@ -210,7 +215,7 @@ object DashApi { // singleton
         )
     }
 
-    // some values from the api can be null
+    // read an integer that might be null (getint gives an exception so i just check)
     private fun getNullableInt(
         item: JSONObject,
         key: String
@@ -222,7 +227,7 @@ object DashApi { // singleton
         }
     }
 
-    // download the image from the given url
+    // download an image from the internet
     suspend fun fetchImage(imageUrl: String): Bitmap? {
 
         // use the existing image if we already downloaded it
@@ -234,7 +239,7 @@ object DashApi { // singleton
 
         val bitmap = withContext(Dispatchers.IO) {
 
-            val url = URL(imageUrl)
+            val url = URL(imageUrl) // use github url
             val connection = url.openConnection() as HttpURLConnection
 
             try {
@@ -244,10 +249,10 @@ object DashApi { // singleton
 
                 if (connection.responseCode == 200) {
                     connection.inputStream.use {
-                        BitmapFactory.decodeStream(it)
+                        BitmapFactory.decodeStream(it) // convert image data into bitmap that android can use
                     }
                 } else {
-                    null
+                    null // dont think we need to stop the entire thing, have fallback image anyways
                 }
 
             } finally {

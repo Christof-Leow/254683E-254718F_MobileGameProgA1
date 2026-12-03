@@ -243,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun AppScaffold(
-    onLogout: () -> Unit = {},
+    onLogout: () -> Unit = {}, // return nothing
     onCheckout: (String, String, Double, Double, Double) -> Unit,
     viewModel: DashViewModel = viewModel(),
     initialTab: Tab = Tab.HOME,
@@ -266,7 +266,7 @@ fun AppScaffold(
     var filterPromotionId by rememberSaveable { mutableStateOf<Int?>(null) }
     var outletSearch by rememberSaveable { mutableStateOf("") }
 
-    // keep the scroll position when switching tabs
+    // REMEMBER scroll positions when switching tabs
     val homeListState = rememberLazyListState()
     val menuListState = rememberLazyListState()
     val outletListState = rememberLazyListState()
@@ -274,12 +274,13 @@ fun AppScaffold(
     // keep the food id here so outlet selection can return to the same food
     var selectedFoodId by rememberSaveable { mutableStateOf<Int?>(null) }
     var showOutlets by rememberSaveable { mutableStateOf(false) }
+
     // only change the actual order method after the user confirms an outlet
     var pendingMode by rememberSaveable { mutableStateOf<OrderMode?>(null) }
     var pendingOutletId by rememberSaveable { mutableStateOf<Int?>(null) }
     var openMenuAfterOutlet by rememberSaveable { mutableStateOf(false) }
 
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsState() // observe state from dashviewmodel
     val current = state
     val data = (current as? UiState.Ready)?.data
     val foods = if (data != null) viewModel.getFoods(data) else emptyList()
@@ -299,6 +300,7 @@ fun AppScaffold(
     }
     val errorMessage = (current as? UiState.Failed)?.message
 
+    // prepare and open outlet selection screen
     fun openOutlets(mode: OrderMode?) {
         pendingMode = mode ?: viewModel.orderMode
         outletSearch = ""
